@@ -88,6 +88,9 @@ class TaskCard(tk.Frame):
         self.actions.grid(row=0, column=5, sticky="e", padx=(4, 12))
         self.refresh()
         self._bind_hover()
+        # Right-click / double-click must be bound once here: repainting the row
+        # on hover no longer re-binds it, which previously dropped the menu.
+        self._bind_context(self)
 
     def _bind_hover(self):
         for widget in [self] + self._descendants():
