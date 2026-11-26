@@ -504,25 +504,66 @@ class App(tk.Tk):
 
     # ---------- 任务持久化 ----------
 
+    def _item_name(self, idx):
+        """Script folder name for an index (stable key for persisted tasks)."""
+        if 0 <= idx < len(self.items):
+            return self.items[idx]["name"]
+        return ""
+
+    def _resolve_record_index(self, record, by_name):
+        """Match a saved record back to a script index.
+
+        Scripts may return a product name ("WPS Office") that differs from the
+        folder name ("WPS"), so prefer the stored folder name and only then
+        fall back to the product name, index and prefix matching.
+        """
+        item_name = str(record.get("item_name") or "")
+        if item_name in by_name:
+            return by_name[item_name]
+
+        name = str(record.get("name") or "").strip()
+        if name in by_name:
+            return by_name[name]
+
+        saved_idx = record.get("idx")
+        if isinstance(saved_idx, int) and 0 <= saved_idx < len(self.items):
+            return saved_idx
+
+        folded = name.casefold()
+        if folded:
+            for idx, item in enumerate(self.items):
+                candidate = item["name"].casefold()
+                if folded.startswith(candidate) or candidate.startswith(folded):
+                    return idx
+        return None
+
     def _restore_tasks(self):
         """启动时恢复上次未完成的下载和已完成列表。"""
         active, completed = session.load(self.tasks_file)
         page = self.pages["download"]
 
+        by_name = {item["name"]: idx for idx, item in enumerate(self.items)}
         kept = []
         for record in completed:
             path = record.get("path") or ""
             if path and not Path(path).is_file():
                 continue
+            idx = self._resolve_record_index(record, by_name)
+            if idx is None:
+                continue
             kept.append(record)
-            self._restore_completed_card(record)
+            self._restore_completed_card(record, idx)
         self.completed_records = kept
 
         restored = 0
-        by_name = {item["name"]: idx for idx, item in enumerate(self.items)}
         for record in active:
-            idx = by_name.get(record.get("name"))
+            idx = self._resolve_record_index(record, by_name)
             if idx is None:
+                self.log(
+                    f"有 1 条未完成任务找不到对应脚本，已跳过："
+                    f"{record.get('name') or record.get('filename')}",
+                    True,
+                )
                 continue
             info = dict(record.get("info") or {})
             info["_module"] = self.items[idx]["module"]
@@ -556,7 +597,9 @@ class App(tk.Tk):
                 task.status = "done"
                 page.add_task(task)
                 self.downloaded_path[idx] = Path(dest)
-                self.completed_records.append(session.completed_record(task))
+                self.completed_records.append(
+                    session.completed_record(task, item_name=self._item_name(idx))
+                )
                 continue
             part = record.get("part")
             if not part or not session.has_valid_part(record) or not task.tmp or not task.tmp.is_file():
@@ -576,16 +619,11 @@ class App(tk.Tk):
             self.log(f"已恢复 {len(self.completed_records)} 条下载完成记录")
             self._save_tasks()
 
-    def _restore_completed_card(self, record):
+    def _restore_completed_card(self, record, idx):
         """把已完成的记录还原成下载页的一行。"""
-        name = record.get("name") or ""
-        if not name:
-            return
-        by_name = {item["name"]: idx for idx, item in enumerate(self.items)}
-        idx = by_name.get(name)
-        if idx is None:
-            return
+        name = record.get("name") or self.items[idx]["name"]
         info = {
+            "name": name,
             "version": record.get("version") or "",
             "filename": record.get("filename") or "",
             "_module": self.items[idx]["module"],
@@ -612,14 +650,16 @@ class App(tk.Tk):
             if task.status in ("waiting", "running", "paused") or (
                 include_cancelled and task.status == "cancelled" and task.keep_files
             ):
-                active.append(session.active_record(task))
+                active.append(
+                    session.active_record(task, item_name=self._item_name(task.idx))
+                )
         saved = session.save(self.tasks_file, active, self.completed_records)
         if not saved and self._alive:
             self.log(f"任务状态保存失败：{self.tasks_file}", True)
         return saved
 
     def _remember_completed(self, task):
-        record = session.completed_record(task)
+        record = session.completed_record(task, item_name=self._item_name(task.idx))
         self.completed_records = [
             item
             for item in self.completed_records
@@ -1367,6 +1407,12 @@ class App(tk.Tk):
             # 每约 3 秒重新校验一次卡片状态（文件可能被外部删除）
             if self._poll_count % 20 == 0:
                 self._cards_dirty = True
+                # 有未完成任务时定期落盘：即使被强制结束进程，也能恢复
+                if any(
+                    task.status in ("waiting", "running", "paused")
+                    for task in self.manager.tasks.values()
+                ):
+                    self._save_tasks()
             # 只有数据变化时才重绘软件卡片，避免空闲时无谓刷新
             if self._poll_count % 4 == 0 and self._cards_dirty:
                 self.pages["software"].refresh_cards()

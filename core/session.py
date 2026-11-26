@@ -55,8 +55,13 @@ def _is_json_value(value) -> bool:
     return False
 
 
-def active_record(task) -> dict:
-    """Serialize the resumable facts, excluding in-memory module objects."""
+def active_record(task, item_name=None) -> dict:
+    """Serialize the resumable facts, excluding in-memory module objects.
+
+    ``item_name`` is the script folder name. It must be stored because scripts
+    often return a product name ("WPS Office") that differs from the folder
+    ("WPS"); restoring by product name alone silently drops the task.
+    """
     info = {
         key: value
         for key, value in (task.info or {}).items()
@@ -65,6 +70,8 @@ def active_record(task) -> dict:
     }
     return {
         "name": task.name,
+        "item_name": item_name or task.name,
+        "idx": int(task.idx),
         "info": info,
         "url": task.url,
         "filename": task.filename,
@@ -77,7 +84,7 @@ def active_record(task) -> dict:
     }
 
 
-def completed_record(task) -> dict:
+def completed_record(task, item_name=None) -> dict:
     """Serialize a finished task for the completed filter after restart."""
     path = task.result_path or task.dest
     size = 0
@@ -89,6 +96,8 @@ def completed_record(task) -> dict:
     info = task.info or {}
     return {
         "name": task.name,
+        "item_name": item_name or task.name,
+        "idx": int(task.idx),
         "version": str(info.get("version") or ""),
         "filename": str(info.get("filename") or task.filename or ""),
         "path": str(path) if path else "",

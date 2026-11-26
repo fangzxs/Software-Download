@@ -94,6 +94,8 @@ def resume(task, state_path: Path, expected: bytes):
     active, completed = load(state_path)
     if completed or len(active) != 1 or not has_valid_part(active[0]):
         raise AssertionError("session load did not preserve the active part")
+    if not active[0].get("item_name") or not isinstance(active[0].get("idx"), int):
+        raise AssertionError("saved record lost its script folder name/index")
 
     restored = DownloadTask(task.idx, task.info, task.out_dir)
     restored.tmp = Path(active[0]["part"])
