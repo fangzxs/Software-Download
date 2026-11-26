@@ -131,14 +131,15 @@ def clean_task_files(task: DownloadTask, keep_part: bool = False):
             try:
                 if path.exists():
                     path.unlink()
-            except OSError as e:
-                print(f"清理临时文件异常: {e}")
+            except OSError:
+                # 文件被占用时留待下次启动覆盖，不能因此中断下载流程。
+                pass
     if task.dest and task.created_dest:
         try:
             if task.dest.exists():
                 task.dest.unlink()
-        except OSError as e:
-            print(f"清理目标文件异常: {e}")
+        except OSError:
+            pass
 
 
 def _drop_part(task: DownloadTask):

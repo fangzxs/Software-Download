@@ -129,14 +129,6 @@ class DownloadManager:
                 self._cond.wait(timeout=min(0.1, deadline - time.monotonic()))
             return not self._threads
 
-    def waiting_count(self):
-        with self._cond:
-            return len(self._queue)
-
-    def is_idle(self):
-        with self._cond:
-            return not self._threads and not self._queue
-
     def shutdown(self, timeout=2.0):
         self.cancel_all()
         with self._cond:

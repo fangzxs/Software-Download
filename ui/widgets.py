@@ -178,10 +178,6 @@ class ScrollFrame(tk.Frame):
             box and (box[3] - box[1]) > self.canvas.winfo_height() + 1
         )
 
-    def _update_scrollbar(self):
-        """滚动条常驻，避免出现/消失导致内容宽度抖动。"""
-        return
-
 
 class Tooltip:
     def __init__(self, app):

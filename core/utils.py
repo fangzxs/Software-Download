@@ -9,17 +9,6 @@ def safe_name(name: str) -> str:
     return re.sub(r'[\\/:*?"<>|]', "_", name).strip() or "download.exe"
 
 
-def unique_path(p: Path) -> Path:
-    if not p.exists():
-        return p
-    n = 1
-    while True:
-        new_p = p.with_stem(f"{p.stem} ({n})")
-        if not new_p.exists():
-            return new_p
-        n += 1
-
-
 def fmt_size(n: float) -> str:
     for unit in ("B", "KB", "MB", "GB"):
         if n < 1024 or unit == "GB":

@@ -391,26 +391,33 @@ class App(tk.Tk):
             )
             self._update_status()
 
+        self._run_fetch(range(len(self.items)), cancellable=True)
+
+    def _run_fetch(self, indices, cancellable):
+        """Run script fetch() calls in a background thread and queue results."""
+
         def worker():
-            executor = ThreadPoolExecutor(max_workers=FETCH_WORKERS)
+            workers = FETCH_WORKERS if cancellable else 1
+            executor = ThreadPoolExecutor(max_workers=workers)
             cancelled = False
             try:
                 future_map = {
-                    executor.submit(item["module"].fetch): idx
-                    for idx, item in enumerate(self.items)
+                    executor.submit(self.items[idx]["module"].fetch): idx
+                    for idx in indices
                 }
                 for future in as_completed(future_map):
-                    if self.fetch_cancel.is_set():
+                    if cancellable and self.fetch_cancel.is_set():
                         cancelled = True
                         break
                     idx = future_map[future]
                     try:
                         self.fetch_q.put(("fetch_ok", idx, future.result()))
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001 - 脚本异常要回传界面
                         self.fetch_q.put(("fetch_err", idx, str(exc)))
             finally:
                 executor.shutdown(wait=False, cancel_futures=True)
-                self.fetch_q.put(("fetch_done", cancelled))
+                if cancellable:
+                    self.fetch_q.put(("fetch_done", cancelled))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -425,14 +432,7 @@ class App(tk.Tk):
         if not (0 <= idx < len(self.items)) or self.fetch_busy:
             return
         self.log(f"{self.items[idx]['name']}：重新获取链接")
-
-        def worker():
-            try:
-                self.fetch_q.put(("fetch_ok", idx, self.items[idx]["module"].fetch()))
-            except Exception as exc:
-                self.fetch_q.put(("fetch_err", idx, str(exc)))
-
-        threading.Thread(target=worker, daemon=True).start()
+        self._run_fetch([idx], cancellable=False)
 
     def _handle_fetch_event(self, packet):
         kind = packet[0]
@@ -1436,40 +1436,40 @@ class App(tk.Tk):
                 parent=self,
             ):
                 return
-        # 先停轮询，避免退出等待期间又调度 UI 回调。
         self._alive = False
-        if self._poll_id is not None:
-            try:
-                self.after_cancel(self._poll_id)
-            except tk.TclError:
-                pass
-            self._poll_id = None
+        self._cancel_job("_poll_id")
         # 先保存一次开始退出时的快照，再取消 workers 并等它们完成落盘。
         # worker 的取消路径保留 .part 与原子写入的 sidecar。
         for task in active:
             task.keep_files = True
-        try:
-            self._save_tasks()
-        except Exception:
-            pass
+        self._save_tasks_quietly()
         for task in active:
             self.manager.cancel(task.idx)
         self.manager.wait_for_idle(timeout=4.0)
-        try:
-            self._save_tasks(include_cancelled=True)
-        except Exception:
-            pass
+        self._save_tasks_quietly(include_cancelled=True)
         self.manager.shutdown(timeout=1.0)
-        if self._toast_job is not None:
-            try:
-                self.after_cancel(self._toast_job)
-            except tk.TclError:
-                pass
-            self._toast_job = None
-        if self._poll_id is not None:
-            try:
-                self.after_cancel(self._poll_id)
-            except tk.TclError:
-                pass
-            self._poll_id = None
+        self._cancel_job("_toast_job")
         self.destroy()
+
+    def _cancel_job(self, attribute):
+        """取消一个 after 任务并清空对应属性。"""
+        job = getattr(self, attribute, None)
+        if job is None:
+            setattr(self, attribute, None)
+            return
+        try:
+            self.after_cancel(job)
+        except tk.TclError:
+            pass
+        setattr(self, attribute, None)
+
+    def _save_tasks_quietly(self, include_cancelled=False):
+        """退出阶段保存任务；失败时只写日志，不阻塞关闭。"""
+        try:
+            if not self._save_tasks(include_cancelled=include_cancelled):
+                self.log("退出时任务状态保存失败，下次启动可能无法恢复", True)
+        except Exception as exc:  # noqa: BLE001 - 关闭路径不应抛出
+            try:
+                self.log(f"退出时保存任务异常：{exc}", True)
+            except Exception:
+                pass
