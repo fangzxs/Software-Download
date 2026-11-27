@@ -18,13 +18,59 @@ from core.utils import (
 
 
 DOWNLOAD_COLUMNS = (
-    ("file", 210, 2),
-    ("status", 84, 0),
-    ("progress", 240, 4),
-    ("speed", 78, 0),
-    ("eta", 72, 0),
+    ("file", 200, 2),
+    ("status", 94, 0),
+    ("progress", 212, 4),
+    ("speed", 82, 0),
+    ("eta", 86, 0),
     ("actions", 148, 0),
 )
+
+ROW_HEIGHT = 58
+HEADER_HEIGHT = 34
+COMPACT_HIDDEN = ("status", "speed", "eta")
+
+
+def column_widths(total, compact):
+    """One shared column layout, so header and every row line up exactly."""
+    visible = [
+        (key, minsize, weight)
+        for key, minsize, weight in DOWNLOAD_COLUMNS
+        if not (compact and key in COMPACT_HIDDEN)
+    ]
+    total = max(1, int(total))
+    widths = {key: 0 for key, _minsize, _weight in DOWNLOAD_COLUMNS}
+    base = sum(minsize for _key, minsize, _weight in visible)
+    if base >= total:
+        ratio = total / float(base)
+        used = 0
+        for index, (key, minsize, _weight) in enumerate(visible):
+            if index == len(visible) - 1:
+                widths[key] = max(1, total - used)
+            else:
+                widths[key] = max(1, int(minsize * ratio))
+                used += widths[key]
+        return widths
+    extra = total - base
+    weight_total = sum(weight for _key, _minsize, weight in visible)
+    used = 0
+    for key, minsize, weight in visible:
+        grow = (extra * weight // weight_total) if weight_total and weight else 0
+        widths[key] = minsize + grow
+        used += widths[key]
+    if used < total and weight_total:
+        widths["progress"] += total - used
+    return widths
+
+
+def column_offsets(widths):
+    offset = 0
+    offsets = {}
+    for key, _minsize, _weight in DOWNLOAD_COLUMNS:
+        offsets[key] = offset
+        offset += widths.get(key, 0)
+    return offsets
+
 
 
 class TaskCard(tk.Frame):
@@ -36,14 +82,16 @@ class TaskCard(tk.Frame):
         self.task = task
         self._status = None
         self._hover = False
-        for column, (_key, minsize, weight) in enumerate(DOWNLOAD_COLUMNS):
-            self.grid_columnconfigure(column, weight=weight, minsize=minsize)
-        self.grid_rowconfigure(0, weight=1)
+        self._compact = False
+        # Fixed-height row with absolutely placed cells: each column has the
+        # exact same x/width in every row, so progress bars cannot drift.
+        self.configure(height=ROW_HEIGHT)
+        self.grid_propagate(False)
+        self.cells = {}
 
-        file_cell = tk.Frame(self, bg=WHITE)
-        file_cell.grid(row=0, column=0, sticky="nsew", padx=(14, 8), pady=8)
+        file_cell = self._cell("file")
         self.icon_label = tk.Label(file_cell, bg=WHITE)
-        self.icon_label.pack(side="left", padx=(0, 10))
+        self.icon_label.pack(side="left", padx=(14, 10))
         text_box = tk.Frame(file_cell, bg=WHITE)
         text_box.pack(side="left", fill="both", expand=True)
         self.title_label = tk.Label(
@@ -56,41 +104,63 @@ class TaskCard(tk.Frame):
         self.sub_label.pack(anchor="w", pady=(2, 0))
 
         self.status_label = tk.Label(
-            self, text="", bg=WHITE, fg=SUBTLE, font=f(9), anchor="w"
+            self._cell("status"), text="", bg=WHITE, fg=SUBTLE, font=f(9), anchor="w"
         )
-        self.status_label.grid(row=0, column=1, sticky="w", padx=4)
+        self.status_label.place(x=4, y=0, relheight=1)
 
-        progress_cell = tk.Frame(self, bg=WHITE)
-        progress_cell.grid(row=0, column=2, sticky="ew", padx=(4, 10), pady=9)
+        progress_cell = self._cell("progress")
         self.progress = ttk.Progressbar(
             progress_cell,
             style="Demo.Horizontal.TProgressbar",
             maximum=100,
             value=0,
         )
-        self.progress.pack(fill="x")
+        self.progress.pack(fill="x", padx=(4, 10), pady=(9, 0))
         self.progress_text = tk.Label(
             progress_cell, text="", bg=WHITE, fg=SUBTLE, font=f(8), anchor="w"
         )
-        self.progress_text.pack(anchor="w", pady=(3, 0))
+        self.progress_text.pack(anchor="w", padx=(4, 10), pady=(3, 0))
 
         self.speed_label = tk.Label(
-            self, text="-", bg=WHITE, fg=MUTED, font=f(9), anchor="w"
+            self._cell("speed"), text="-", bg=WHITE, fg=MUTED, font=f(9), anchor="w"
         )
-        self.speed_label.grid(row=0, column=3, sticky="w", padx=4)
+        self.speed_label.place(x=4, y=0, relheight=1)
 
         self.eta_label = tk.Label(
-            self, text="-", bg=WHITE, fg=MUTED, font=f(9), anchor="w"
+            self._cell("eta"), text="-", bg=WHITE, fg=MUTED, font=f(9), anchor="w"
         )
-        self.eta_label.grid(row=0, column=4, sticky="w", padx=4)
+        self.eta_label.place(x=4, y=0, relheight=1)
 
-        self.actions = tk.Frame(self, bg=WHITE)
-        self.actions.grid(row=0, column=5, sticky="e", padx=(4, 12))
+        self.actions = self._cell("actions")
         self.refresh()
         self._bind_hover()
         # Right-click / double-click must be bound once here: repainting the row
         # on hover no longer re-binds it, which previously dropped the menu.
         self._bind_context(self)
+
+    def _cell(self, key):
+        frame = tk.Frame(self, bg=WHITE)
+        self.cells[key] = frame
+        return frame
+
+    def apply_layout(self, widths, compact):
+        """Place every cell from the page-wide column layout."""
+        self._compact = bool(compact)
+        offsets = column_offsets(widths)
+        for key, _minsize, _weight in DOWNLOAD_COLUMNS:
+            width = int(widths.get(key, 0))
+            cell = self.cells[key]
+            if width <= 0:
+                cell.place_forget()
+                continue
+            cell.place(
+                x=offsets[key],
+                y=0,
+                width=width,
+                height=ROW_HEIGHT,
+            )
+        self.refresh()
+
 
     def _bind_hover(self):
         for widget in [self] + self._descendants():
@@ -249,17 +319,10 @@ class TaskCard(tk.Frame):
             child.destroy()
         status = self.task.status
         idx = self.task.idx
+        entries = []
 
         def action(text, command):
-            button(
-                self.actions,
-                text,
-                command,
-                kind="secondary",
-                font_size=8,
-                padx=7,
-                pady=3,
-            ).pack(side="left", padx=(0, 4))
+            entries.append((text, command))
 
         if status == "running":
             action("暂停", lambda: self.app.manager.pause(idx))
@@ -278,6 +341,17 @@ class TaskCard(tk.Frame):
                     "移除",
                     lambda: self.app.pages["download"].remove_task(idx, cleanup=True),
                 )
+        # Right-aligned, so create from the right edge in reverse order.
+        for text, command in reversed(entries):
+            button(
+                self.actions,
+                text,
+                command,
+                kind="secondary",
+                font_size=8,
+                padx=7,
+                pady=3,
+            ).pack(side="right", padx=(4, 12))
         self._bind_context(self.actions)
 
     def refresh(self):
@@ -288,8 +362,8 @@ class TaskCard(tk.Frame):
             str(task.info.get("filename") or ""),
             str(version),
         )
-        if len(filename) > 38:
-            filename = filename[:35] + "..."
+        if len(filename) > 22:
+            filename = filename[:21] + "…"
         self.sub_label.configure(text=filename or "等待获取文件信息")
         self.status_label.configure(
             text=f"● {self._status_text()}", fg=self._status_color()
@@ -313,23 +387,7 @@ class TaskCard(tk.Frame):
 
     def set_compact(self, compact):
         """窄窗口下隐藏状态/速度/剩余列，信息合并到进度下方。"""
-        if getattr(self, "_compact", None) == compact:
-            return
-        self._compact = compact
-        widgets = (self.status_label, self.speed_label, self.eta_label)
-        for widget in widgets:
-            if compact:
-                widget.grid_remove()
-            else:
-                widget.grid()
-        # 隐藏列同时收起它的最小宽度，否则仍会占位
-        for column, (key, minsize, weight) in enumerate(DOWNLOAD_COLUMNS):
-            if key in ("status", "speed", "eta"):
-                self.grid_columnconfigure(
-                    column,
-                    minsize=0 if compact else minsize,
-                    weight=0 if compact else weight,
-                )
+        self._compact = bool(compact)
         self.refresh()
 
     def _compact_text(self):
@@ -425,8 +483,10 @@ class DownloadPage(tk.Frame):
             bg="#F8FAFC",
             highlightbackground=BORDER,
             highlightthickness=1,
+            height=HEADER_HEIGHT,
         )
         self.table_header.pack(fill="x", padx=22, pady=(2, 0))
+        self.table_header.pack_propagate(False)
         header_names = {
             "file": "软件",
             "status": "状态",
@@ -436,10 +496,7 @@ class DownloadPage(tk.Frame):
             "actions": "操作",
         }
         self.header_cells = {}
-        for column, (key, minsize, weight) in enumerate(DOWNLOAD_COLUMNS):
-            self.table_header.grid_columnconfigure(
-                column, weight=weight, minsize=minsize
-            )
+        for key, minsize, _weight in DOWNLOAD_COLUMNS:
             label = tk.Label(
                 self.table_header,
                 text=header_names[key],
@@ -447,15 +504,10 @@ class DownloadPage(tk.Frame):
                 fg=MUTED,
                 font=f(9, "bold"),
                 anchor="e" if key == "actions" else "w",
+                padx=14 if key == "file" else 12 if key == "actions" else 4,
             )
+            label.place(x=0, y=0, width=minsize, height=HEADER_HEIGHT)
             self.header_cells[key] = label
-            label.grid(
-                row=0,
-                column=column,
-                sticky="ew" if key != "actions" else "e",
-                padx=(14 if column == 0 else 4, 12 if key == "actions" else 4),
-                pady=7,
-            )
 
         self.scroll = ScrollFrame(self, bg=BG)
         self.scroll.pack(fill="both", expand=True, padx=22, pady=(0, 8))
@@ -480,21 +532,30 @@ class DownloadPage(tk.Frame):
             return
         compact = width < 900
         self._compact = compact
-        for column, (key, minsize, weight) in enumerate(DOWNLOAD_COLUMNS):
-            cell = self.header_cells.get(key)
-            if key in ("status", "speed", "eta"):
-                if cell is not None:
-                    if compact:
-                        cell.grid_remove()
-                    else:
-                        cell.grid()
-                self.table_header.grid_columnconfigure(
-                    column,
-                    minsize=0 if compact else minsize,
-                    weight=0 if compact else weight,
-                )
+        widths = column_widths(width, compact)
+        offsets = column_offsets(widths)
+        # Header is packed with the same right padding as the scroll area, so
+        # both get identical widths and share the same column offsets.
+        self.table_header.pack_configure(
+            padx=(22, 22 + self.scroll.vsb.winfo_width())
+        )
+        for column, (key, _minsize, _weight) in enumerate(DOWNLOAD_COLUMNS):
+            label = self.header_cells.get(key)
+            cell_width = int(widths.get(key, 0))
+            if label is None:
+                continue
+            if cell_width <= 0:
+                label.place_forget()
+                continue
+            label.place(
+                x=offsets[key],
+                y=0,
+                width=cell_width,
+                height=HEADER_HEIGHT,
+            )
+            self.table_header.grid_columnconfigure(column, minsize=0)
         for card in self.cards.values():
-            card.set_compact(compact)
+            card.apply_layout(widths, compact)
 
     def _group(self, task):
         if task.status in ("running", "waiting", "paused"):
@@ -514,7 +575,12 @@ class DownloadPage(tk.Frame):
         card = TaskCard(self.scroll.inner, self.app, task)
         card.grid(row=len(self.order), column=0, sticky="ew", pady=(0, 4))
         self.cards[task.idx] = card
-        card.set_compact(getattr(self, "_compact", False))
+        width = self.scroll.canvas.winfo_width()
+        compact = width > 1 and width < 900
+        card.apply_layout(
+            column_widths(width if width > 1 else 900, compact), compact
+        )
+        self.after_idle(self._apply_compact)
         self.order.append(task.idx)
         self.refresh()
 
