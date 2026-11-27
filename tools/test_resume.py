@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import http.server
+import json
 import os
 import shutil
 import sys
@@ -15,13 +16,15 @@ BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
 
 from core.session import active_record, has_valid_part, load, save  # noqa: E402
-from download.downloader import Cancelled, DownloadTask, download_file  # noqa: E402
+from download.downloader import Cancelled, DownloadTask, download_file, _verify_final_size  # noqa: E402
 
 
 class PayloadHandler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     payload = b""
     ranges = []
+    wrong_range_start = None
+    truncate_to = None
 
     def log_message(self, *_args):
         pass
@@ -34,9 +37,17 @@ class PayloadHandler(http.server.BaseHTTPRequestHandler):
             start = int(start_text)
             end = int(end_text) if end_text else len(self.payload) - 1
             body = self.payload[start : end + 1]
+            if type(self).truncate_to is not None:
+                body = body[: type(self).truncate_to]
             self.send_response(206)
+            response_start = (
+                type(self).wrong_range_start
+                if type(self).wrong_range_start is not None
+                else start
+            )
             self.send_header(
-                "Content-Range", f"bytes {start}-{end}/{len(self.payload)}"
+                "Content-Range",
+                f"bytes {response_start}-{end}/{len(self.payload)}",
             )
         else:
             body = self.payload
@@ -128,10 +139,107 @@ def main():
     url = f"http://127.0.0.1:{server.server_address[1]}/payload.bin"
     try:
         for range_size in (0, 1024 * 1024):
+            PayloadHandler.wrong_range_start = None
+            PayloadHandler.truncate_to = None
             task = make_partial(url, out, range_size)
             continuation = resume(task, state_path, PayloadHandler.payload)
             print(f"mode={'ranges' if range_size else 'stream'} resumed via {continuation}")
-        print("RESUME TEST OK")
+
+        # A malformed future-dated cache or non-list task data must be ignored.
+        active, completed = load(state_path)
+        state_path.write_text(
+            json.dumps({"active": {"bad": True}, "completed": None}),
+            encoding="utf-8",
+        )
+        if load(state_path) != ([], []):
+            raise AssertionError("malformed task state was not rejected")
+
+        # A malformed sidecar must never make stale bytes look like a valid part.
+        task = DownloadTask(
+            2,
+            {
+                "name": "Resume Test",
+                "filename": "invalid-sidecar.bin",
+                "url": url,
+                "stall_window": 60,
+            },
+            out,
+        )
+        task.tmp = out / "invalid-sidecar.bin.part"
+        task.tmp.write_bytes(b"stale" * 512)
+        task.tmp.with_name(task.tmp.name + ".json").write_text(
+            "{bad json", encoding="utf-8"
+        )
+        malformed_record = active_record(task)
+        if has_valid_part(malformed_record):
+            raise AssertionError("malformed sidecar was accepted")
+
+        # Server advertises a wrong offset: downloader must reject instead of
+        # appending bytes to the wrong location.
+        task.total_bytes = len(PayloadHandler.payload)
+        task.tmp.with_name(task.tmp.name + ".json").write_text(
+            json.dumps(
+                {
+                    "url": url,
+                    "total": task.total_bytes,
+                    "done": task.tmp.stat().st_size,
+                    "mode": "stream",
+                }
+            ),
+            encoding="utf-8",
+        )
+        PayloadHandler.wrong_range_start = 0
+        try:
+            download_file(task, lambda _done, _total: None)
+        except RuntimeError as exc:
+            if "范围不匹配" not in str(exc):
+                raise
+        else:
+            raise AssertionError("mismatched Content-Range was accepted")
+        finally:
+            PayloadHandler.wrong_range_start = None
+
+        # Final-size failure must not leave a misleading installer in the
+        # destination directory, and must not delete a pre-existing file.
+        existing = out / "pre-existing.bin"
+        existing.write_bytes(b"keep-me")
+        invalid_task = DownloadTask(
+            3,
+            {
+                "name": "Resume Test",
+                "filename": existing.name,
+                "url": url,
+            },
+            out,
+        )
+        invalid_task.dest = existing
+        invalid_task.total_bytes = len(PayloadHandler.payload)
+        invalid_task.created_dest = False
+        existing.write_bytes(b"keep-me")
+        try:
+            _verify_final_size(invalid_task, existing)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("mismatched final size was not detected")
+        if existing.read_bytes() != b"keep-me":
+            raise AssertionError("size validation must not remove pre-existing files")
+
+        existing.write_bytes(b"bad-generated-file")
+        invalid_task.created_dest = True
+        invalid_task.total_bytes = len(PayloadHandler.payload) + 1
+        try:
+            _verify_final_size(invalid_task, existing)
+        except RuntimeError:
+            from download.downloader import clean_task_files
+
+            clean_task_files(invalid_task)
+        else:
+            raise AssertionError("invalid generated file was not detected")
+        if existing.exists():
+            raise AssertionError("invalid generated file was not cleaned")
+
+        print("RESUME AND STATE TESTS OK")
         return 0
     finally:
         server.shutdown()

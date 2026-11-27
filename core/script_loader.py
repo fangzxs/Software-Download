@@ -5,33 +5,25 @@ import sys
 from pathlib import Path
 
 
-def app_dir():
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).parent
-    return Path(__file__).resolve().parent.parent
-
-
-BASE = app_dir()
-
-
 def _has_scripts(root: Path) -> bool:
     """兼容旧结构 scripts/软件/main.py 和新结构 scripts/分类/软件/main.py。"""
     return any(root.glob("*/main.py")) or any(root.glob("*/*/main.py"))
 
 
 def scripts_dir():
-    """优先用 exe 旁边的 scripts（方便改脚本），没有则用打包进 exe 的副本。"""
+    """Resolve editable external scripts first, then bundled scripts."""
     if not getattr(sys, "frozen", False):
         return Path(__file__).resolve().parent.parent / "scripts"
 
-    external = Path(sys.executable).parent / "scripts"
+    executable_dir = Path(sys.executable).resolve().parent
+    external = executable_dir / "scripts"
     if external.is_dir() and _has_scripts(external):
         return external
 
     bundled_root = getattr(sys, "_MEIPASS", None)
     if bundled_root:
         bundled = Path(bundled_root) / "scripts"
-        if bundled.is_dir():
+        if bundled.is_dir() and _has_scripts(bundled):
             return bundled
     return external
 
@@ -64,13 +56,13 @@ def scripts_source():
     if not getattr(sys, "frozen", False):
         return "内置"
     bundled_root = getattr(sys, "_MEIPASS", None)
-    if bundled_root:
-        try:
-            Path(SCRIPTS_DIR).relative_to(Path(bundled_root))
-            return "内置"
-        except ValueError:
-            return "外部"
-    return "外部"
+    if not bundled_root:
+        return "外部"
+    try:
+        Path(SCRIPTS_DIR).resolve().relative_to(Path(bundled_root).resolve())
+    except ValueError:
+        return "外部"
+    return "内置"
 
 
 def load_scripts():
@@ -99,14 +91,15 @@ def load_scripts():
         relative = py.relative_to(SCRIPTS_DIR)
         folder_name = py.parent.name
         category_folder = relative.parts[0] if len(relative.parts) == 3 else None
+        module_name = f"script_{folder_name}"
         try:
-            spec = importlib.util.spec_from_file_location(
-                f"script_{folder_name}", str(py)
-            )
+            spec = importlib.util.spec_from_file_location(module_name, str(py))
+            if spec is None or spec.loader is None:
+                raise ImportError("无法创建模块加载器")
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-        except Exception as e:
-            errors.append(f"[{relative.parent}] 加载失败: {e}")
+        except Exception as exc:  # noqa: BLE001 - isolate each user-editable script
+            errors.append(f"[{relative.parent}] 加载失败: {exc}")
             continue
 
         if not callable(getattr(mod, "fetch", None)):

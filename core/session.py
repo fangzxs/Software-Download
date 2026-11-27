@@ -17,9 +17,14 @@ def load(path) -> tuple[list[dict], list[dict]]:
         return [], []
     if not isinstance(data, dict):
         return [], []
-    active = [row for row in data.get("active", []) if isinstance(row, dict)]
-    completed = [row for row in data.get("completed", []) if isinstance(row, dict)]
-    return active, completed
+
+    def records(key):
+        value = data.get(key)
+        if not isinstance(value, list):
+            return []
+        return [row for row in value if isinstance(row, dict)]
+
+    return records("active"), records("completed")
 
 
 def save(path, active, completed) -> bool:
@@ -145,15 +150,18 @@ def has_valid_part(record) -> bool:
             done = int(meta.get("done") or 0)
             return 0 < done <= size and (total <= 0 or done <= total)
         if mode == "ranges":
-            ranges = meta.get("done") or []
-            return any(
-                isinstance(pair, (list, tuple))
-                and len(pair) == 2
-                and 0 <= int(pair[0]) <= int(pair[1]) < total
-                for pair in ranges
-            )
+            ranges = meta.get("done")
+            if not isinstance(ranges, list) or not ranges:
+                return False
+            for pair in ranges:
+                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                    return False
+                start, end = int(pair[0]), int(pair[1])
+                if start < 0 or end < start or (total > 0 and end >= total):
+                    return False
+            return True
         return False
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+    except (OSError, ValueError, TypeError):
         return False
 
 

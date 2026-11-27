@@ -6,6 +6,7 @@ import re
 import shutil
 import threading
 import time
+import logging
 from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from pathlib import Path
 from urllib.parse import unquote
@@ -15,6 +16,8 @@ import requests
 
 from core.constants import UA
 from core.utils import safe_name
+
+logger = logging.getLogger(__name__)
 
 
 class Cancelled(Exception):
@@ -131,9 +134,9 @@ def clean_task_files(task: DownloadTask, keep_part: bool = False):
             try:
                 if path.exists():
                     path.unlink()
-            except OSError:
-                # 文件被占用时留待下次启动覆盖，不能因此中断下载流程。
-                pass
+            except OSError as exc:
+                # Keep cleanup best-effort, but preserve diagnostics in app logs.
+                logger.warning("无法清理临时文件 %s: %s", path, exc)
     if task.dest and task.created_dest:
         try:
             if task.dest.exists():
@@ -232,9 +235,14 @@ def _request_headers(task: DownloadTask):
     return headers
 
 
+def _content_range_start(value):
+    match = re.search(r"bytes\s+(\d+)-(\d+)/(\d+)", value or "", re.IGNORECASE)
+    return int(match.group(1)) if match else -1
+
+
 def _content_range_total(value):
-    m = re.search(r"bytes\s+\d+-\d+/(\d+)", value or "", re.IGNORECASE)
-    return int(m.group(1)) if m else 0
+    match = re.search(r"bytes\s+\d+-\d+/(\d+)", value or "", re.IGNORECASE)
+    return int(match.group(1)) if match else 0
 
 
 # ---------- 断点信息 ----------
@@ -305,74 +313,91 @@ def _completed_ranges(meta, segments):
 def _download_with_requests(task: DownloadTask, progress_cb):
     dest, tmp = _prepare_paths(task)
     offset = 0
-    resume_meta = {}
 
-    # 已有部分文件时，先确认服务器是否支持续传
+    # 只有 sidecar 证明这是同一个 URL、同一个总大小的 stream 断点时才续传。
     if tmp.exists() and tmp.stat().st_size > 0:
         headers = _request_headers(task)
         headers["Range"] = "bytes=0-0"
-        with requests.get(task.url, headers=headers, stream=True, timeout=60) as probe:
+        with requests.get(task.url, headers=headers, stream=True, timeout=(10, 60)) as probe:
             if probe.status_code == 206:
                 total = _content_range_total(probe.headers.get("Content-Range"))
-                resume_meta = _load_meta(task, total)
-                size = tmp.stat().st_size
+                meta = _load_meta(task, total)
+                try:
+                    saved = int(meta.get("done") or 0)
+                except (TypeError, ValueError):
+                    saved = 0
+                actual_size = tmp.stat().st_size
                 if (
-                    total
-                    and 0 < size < total
-                    and resume_meta.get("mode") == "stream"
+                    total > 0
+                    and meta.get("mode") == "stream"
+                    and 0 < saved <= actual_size
+                    and saved < total
                 ):
-                    offset = size
+                    offset = saved
                     task.total_bytes = total
                     task.resumed = True
-                else:
-                    offset = 0
 
     headers = _request_headers(task)
     if offset:
         headers["Range"] = f"bytes={offset}-"
 
     guard = _SpeedGuard.for_task(task)
-    with requests.get(task.url, headers=headers, stream=True, timeout=60) as r:
-        r.raise_for_status()
-        _apply_response_headers(task, r.headers)
-        if offset and r.status_code == 206:
-            total = _content_range_total(r.headers.get("Content-Range"))
-            if total:
-                task.total_bytes = total
-        elif offset:
-            # 服务器忽略了 Range，只能重下
+    with requests.get(task.url, headers=headers, stream=True, timeout=(10, 60)) as response:
+        response.raise_for_status()
+        if offset and response.status_code != 206:
+            # Server ignored Range. Restart from byte zero with this response.
             offset = 0
             task.resumed = False
+        elif offset:
+            range_start = _content_range_start(response.headers.get("Content-Range"))
+            if range_start != offset:
+                raise RuntimeError(
+                    f"续传范围不匹配：请求 {offset}，服务器返回 {range_start}"
+                )
 
+        _apply_response_headers(task, response.headers)
+        if offset:
+            response_total = _content_range_total(response.headers.get("Content-Range"))
+            if response_total:
+                task.total_bytes = response_total
         _ensure_disk_space(task)
         _check_cancel(task)
-        _prepare_paths(task)
 
         mode = "ab" if offset else "wb"
         task.done_bytes = offset
         if offset:
-            progress_cb(task.done_bytes, task.total_bytes)
+            progress_cb(offset, task.total_bytes)
 
         last_save = offset
-        chunk_size = 256 * 1024
-        with open(tmp, mode) as f:
-            for chunk in r.iter_content(chunk_size=chunk_size):
-                _wait_if_paused(task)
-                if not chunk:
-                    continue
-                f.write(chunk)
-                task.done_bytes += len(chunk)
-                progress_cb(task.done_bytes, task.total_bytes)
-                guard.feed(len(chunk))
-                # 每 2MB 记录一次断点，供下次续传
-                if task.done_bytes - last_save >= 2 * 1024 * 1024:
-                    _save_meta(task, task.total_bytes, task.done_bytes)
-                    last_save = task.done_bytes
+        try:
+            with open(tmp, mode) as handle:
+                for chunk in response.iter_content(chunk_size=256 * 1024):
+                    _wait_if_paused(task)
+                    if not chunk:
+                        continue
+                    handle.write(chunk)
+                    task.done_bytes += len(chunk)
+                    progress_cb(task.done_bytes, task.total_bytes)
+                    guard.feed(len(chunk))
+                    # Persist exact byte offset every 2 MiB and on every stream exit.
+                    if task.done_bytes - last_save >= 2 * 1024 * 1024:
+                        handle.flush()
+                        _save_meta(task, task.total_bytes, task.done_bytes)
+                        last_save = task.done_bytes
+                handle.flush()
+                os.fsync(handle.fileno())
+        finally:
+            if task.done_bytes > last_save:
+                _save_meta(task, task.total_bytes, task.done_bytes)
 
     _check_cancel(task)
     os.replace(tmp, dest)
     task.created_dest = True
-    _verify_final_size(task, dest)
+    try:
+        _verify_final_size(task, dest)
+    except Exception:
+        clean_task_files(task)
+        raise
     task.done_bytes = task.total_bytes or task.done_bytes
     progress_cb(task.done_bytes, task.total_bytes or task.done_bytes)
     _drop_part(task)
@@ -403,10 +428,14 @@ def _download_with_urllib(task: DownloadTask, progress_cb):
         _check_cancel(task)
         os.replace(tmp, dest)
         task.created_dest = True
-        _verify_final_size(task, dest)
+        try:
+            _verify_final_size(task, dest)
+        except Exception:
+            clean_task_files(task)
+            raise
         task.done_bytes = task.total_bytes or task.done_bytes
         progress_cb(task.done_bytes, task.total_bytes or task.done_bytes)
-        clean_task_files(task, keep_part=False)
+        _drop_part(task)
         return dest
 
 
@@ -429,7 +458,7 @@ def _download_with_ranges(task: DownloadTask, progress_cb):
     headers["Range"] = "bytes=0-0"
     try:
         with requests.get(
-            task.url, headers=headers, stream=True, timeout=60
+            task.url, headers=headers, stream=True, timeout=(10, 60)
         ) as r:
             if r.status_code != 206:
                 raise RangeUnsupported()
@@ -485,11 +514,16 @@ def _download_with_ranges(task: DownloadTask, progress_cb):
             headers = _request_headers(task)
             headers["Range"] = f"bytes={start}-{end}"
             with requests.get(
-                task.url, headers=headers, stream=True, timeout=60
+                task.url, headers=headers, stream=True, timeout=(10, 60)
             ) as resp:
                 if resp.status_code != 206:
+                    raise RuntimeError(f"分段下载失败：HTTP {resp.status_code}")
+                expected_range = f"bytes {start}-{end}/"
+                content_range = resp.headers.get("Content-Range", "")
+                if not content_range.startswith(expected_range):
                     raise RuntimeError(
-                        f"分段下载失败：HTTP {resp.status_code}"
+                        f"分段范围不匹配：请求 {start}-{end}，"
+                        f"服务器返回 {content_range or '无 Content-Range'}"
                     )
                 got = 0
                 for chunk in resp.iter_content(chunk_size=256 * 1024):
@@ -533,7 +567,11 @@ def _download_with_ranges(task: DownloadTask, progress_cb):
     _check_cancel(task)
     os.replace(tmp, dest)
     task.created_dest = True
-    _verify_final_size(task, dest)
+    try:
+        _verify_final_size(task, dest)
+    except Exception:
+        clean_task_files(task)
+        raise
     task.done_bytes = task.total_bytes
     progress_cb(task.done_bytes, task.total_bytes)
     _drop_part(task)

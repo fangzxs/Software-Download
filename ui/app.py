@@ -191,9 +191,15 @@ class App(tk.Tk):
             return
         saved_at = data.get("saved_at")
         cached = data.get("items")
-        if not isinstance(saved_at, (int, float)) or not isinstance(cached, dict):
+        if (
+            isinstance(saved_at, bool)
+            or not isinstance(saved_at, (int, float))
+            or saved_at <= 0
+            or not isinstance(cached, dict)
+        ):
             return
-        if (time.time() - saved_at) >= FETCH_CACHE_TTL:
+        age = time.time() - float(saved_at)
+        if age < 0 or age >= FETCH_CACHE_TTL:
             return
 
         by_name = {
@@ -204,7 +210,18 @@ class App(tk.Tk):
             idx = by_name.get(name)
             if idx is None or not isinstance(info, dict):
                 continue
+            url = info.get("url")
+            filename = info.get("filename")
+            if (
+                not isinstance(url, str)
+                or not url.startswith(("http://", "https://"))
+                or not isinstance(filename, str)
+                or not filename.strip()
+            ):
+                continue
             merged = dict(info)
+            merged["name"] = str(merged.get("name") or self.items[idx]["name"])
+            merged["version"] = str(merged.get("version") or "latest")
             merged["_module"] = self.items[idx]["module"]
             self.results[idx] = merged
             restored += 1
@@ -1436,7 +1453,11 @@ class App(tk.Tk):
                 parent=self,
             ):
                 return
+        # Closing over unsaved fetch futures can otherwise enqueue Tk work after
+        # destroy. Cancel callbacks and ignore any late result packets.
         self._alive = False
+        self.fetch_cancel.set()
+        self._pending_download.clear()
         self._cancel_job("_poll_id")
         # 先保存一次开始退出时的快照，再取消 workers 并等它们完成落盘。
         # worker 的取消路径保留 .part 与原子写入的 sidecar。

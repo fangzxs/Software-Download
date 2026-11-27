@@ -189,12 +189,8 @@ class DownloadManager:
             self.events.put(("cancelled", task.idx))
 
     def _wait_retry(self, task, delay):
-        deadline = time.monotonic() + delay
-        while time.monotonic() < deadline:
-            if task.cancel_event.is_set():
-                return False
-            time.sleep(0.1)
-        return not task.cancel_event.is_set()
+        """Wait interruptibly for a retry delay."""
+        return not task.cancel_event.wait(max(0.0, delay))
 
     def _run(self, task):
         module = task.info.get("_module")
@@ -243,11 +239,10 @@ class DownloadManager:
                     return
 
                 # 重试/暂停期间也保持在当前线程内等待，避免额外占用下载槽位
-                while not task.pause_event.is_set():
+                while not task.pause_event.wait(0.1):
                     if task.cancel_event.is_set():
                         self._finish_cancelled(task)
                         return
-                    time.sleep(0.1)
 
                 if task.cancel_event.is_set():
                     self._finish_cancelled(task)
