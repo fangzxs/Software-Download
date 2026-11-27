@@ -244,11 +244,6 @@ class SoftwareCard(tk.Frame):
         if self.hovering:
             self.page.app.tooltip.show(self.data, self)
 
-    def show_tooltip_now(self):
-        self.hovering = True
-        self._apply_style()
-        self.page.app.tooltip.show(self.data, self)
-
 
 class CategorySection(tk.Frame):
     def __init__(self, master, name, cards_data, page):
@@ -624,11 +619,6 @@ class SoftwarePage(tk.Frame):
             self.btn_all.set_text("取消全选")
         else:
             self.btn_all.set_text(f"全选全部 ({total})")
-
-    def set_search(self, value):
-        self.search_var.set(value)
-        self.search_entry.configure(fg=TEXT if value else SUBTLE)
-        self.filter_cards()
 
     def select_ids(self, ids):
         self.selected = set(ids)

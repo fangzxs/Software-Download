@@ -17,7 +17,17 @@ def main():
     out = tmp / "out"
     out.mkdir()
 
-    settings = json.loads(Path.home().joinpath(".software_downloader_settings.json").read_text(encoding="utf-8"))
+    settings = {"out_dir": str(out), "auto_fetch": False}
+    try:
+        current = json.loads(
+            Path.home()
+            .joinpath(".software_downloader_settings.json")
+            .read_text(encoding="utf-8")
+        )
+        if isinstance(current, dict):
+            settings.update(current)
+    except (OSError, ValueError):
+        pass
     settings["out_dir"] = str(out)
     settings["auto_fetch"] = False
     settings_path = tmp / "settings.json"

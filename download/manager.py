@@ -116,11 +116,6 @@ class DownloadManager:
             self.max_concurrent = value
             self._cond.notify_all()
 
-    def active_count(self):
-        """Number of worker threads still present (including shutdown workers)."""
-        with self._cond:
-            return len(self._threads)
-
     def wait_for_idle(self, timeout=4.0):
         """Wait until all task workers have stopped; return whether they did."""
         deadline = time.monotonic() + max(0.0, timeout)

@@ -14,6 +14,7 @@ from tkinter import filedialog, messagebox, ttk
 from PIL import Image, ImageDraw, ImageTk
 
 from core import session
+from core.constants import APP_NAME
 from core.script_loader import SCRIPTS_DIR, load_scripts
 from core.utils import (
     atomic_write_text,
@@ -55,7 +56,7 @@ class App(tk.Tk):
 
     def __init__(self):
         super().__init__()
-        self.title("官网软件下载器")
+        self.title(APP_NAME)
         self.geometry("1200x830")
         self.minsize(1000, 640)
         self.configure(bg=BG)

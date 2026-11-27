@@ -385,11 +385,6 @@ class TaskCard(tk.Frame):
             self._status = task.status
             self._rebuild_actions()
 
-    def set_compact(self, compact):
-        """窄窗口下隐藏状态/速度/剩余列，信息合并到进度下方。"""
-        self._compact = bool(compact)
-        self.refresh()
-
     def _compact_text(self):
         status = self._status_text()
         task = self.task

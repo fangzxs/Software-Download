@@ -3,6 +3,7 @@
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from core.constants import APP_VERSION
 from .theme import BG, WHITE, BORDER, TEXT, MUTED, f
 from .widgets import ScrollFrame, button
 
@@ -142,7 +143,10 @@ class SettingsPage(tk.Frame):
         about = self._section("关于")
         tk.Label(
             about,
-            text="官网软件下载器\n下载核心、脚本与界面均为本地运行。",
+            text=(
+                f"官网软件下载器 v{APP_VERSION}\n"
+                "下载核心、脚本与界面均为本地运行。"
+            ),
             bg=WHITE,
             fg=MUTED,
             font=f(9),

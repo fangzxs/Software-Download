@@ -111,19 +111,6 @@ def completed_record(task, item_name=None) -> dict:
     }
 
 
-def prune_completed(records) -> list[dict]:
-    """Discard completed history whose target file has been deleted."""
-    kept = []
-    for row in records:
-        path = row.get("path")
-        try:
-            if path and Path(path).is_file():
-                kept.append(row)
-        except (OSError, ValueError, TypeError):
-            continue
-    return kept
-
-
 def has_valid_part(record) -> bool:
     """Check that the saved partial file and its sidecar are resumable.
 
@@ -170,6 +157,5 @@ __all__ = [
     "completed_record",
     "has_valid_part",
     "load",
-    "prune_completed",
     "save",
 ]
