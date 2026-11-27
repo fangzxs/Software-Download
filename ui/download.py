@@ -132,6 +132,7 @@ class TaskCard(tk.Frame):
         self.eta_label.place(x=4, y=0, relheight=1)
 
         self.actions = self._cell("actions")
+        self._apply_icon()
         self.refresh()
         self._bind_hover()
         # Right-click / double-click must be bound once here: repainting the row
@@ -260,10 +261,13 @@ class TaskCard(tk.Frame):
     def set_task(self, task):
         self.task = task
         self._status = None
-        self.icon_label.configure(
-            image=self.app.get_icon(self.app.item_icon(task.idx), 32)
-        )
+        self._apply_icon()
         self.refresh()
+
+    def _apply_icon(self):
+        self.icon_label.configure(
+            image=self.app.get_icon(self.app.item_icon(self.task.idx), 32)
+        )
 
     def _status_text(self):
         if (
@@ -362,8 +366,8 @@ class TaskCard(tk.Frame):
             str(task.info.get("filename") or ""),
             str(version),
         )
-        if len(filename) > 22:
-            filename = filename[:21] + "…"
+        if len(filename) > 19:
+            filename = filename[:18] + "…"
         self.sub_label.configure(text=filename or "等待获取文件信息")
         self.status_label.configure(
             text=f"● {self._status_text()}", fg=self._status_color()
