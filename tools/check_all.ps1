@@ -1,4 +1,4 @@
-﻿# 一键校验：语法 + 静态检查 + 续传回归 + 全部脚本取链
+﻿# 一键校验：语法 + 静态检查 + 核心单元测试 + 界面布局 + 续传回归 + 全部脚本取链
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot | Split-Path -Parent
 Set-Location $root
@@ -10,26 +10,42 @@ if (-not (Test-Path -LiteralPath $python)) {
 
 $failed = @()
 
-Write-Host "== 1/4 语法编译" -ForegroundColor Cyan
-& $python -m py_compile app.py
-if ($LASTEXITCODE -ne 0) { $failed += "py_compile" }
+function Invoke-Step {
+    param([string]$Name, [scriptblock]$Action)
+    Write-Host "== $Name" -ForegroundColor Cyan
+    & $Action
+    if ($LASTEXITCODE -ne 0) { $script:failed += $Name }
+}
+
+Invoke-Step "1/6 语法编译" {
+    & $python -m py_compile app.py
+}
 
 $files = Get-ChildItem -LiteralPath "ui", "download", "core", "tools" -Recurse -File -Filter "*.py" |
     ForEach-Object { $_.FullName }
-& $python -m py_compile @files
-if ($LASTEXITCODE -ne 0) { $failed += "py_compile(modules)" }
+Invoke-Step "1b/6 模块编译" {
+    & $python -m py_compile @files
+}
 
-Write-Host "== 2/4 pyflakes" -ForegroundColor Cyan
-& $python -m pyflakes app.py ui download core tools scripts
-if ($LASTEXITCODE -ne 0) { $failed += "pyflakes" }
+Invoke-Step "2/6 pyflakes" {
+    & $python -m pyflakes app.py ui download core tools scripts
+}
 
-Write-Host "== 3/4 续传回归" -ForegroundColor Cyan
-& $python tools\test_resume.py
-if ($LASTEXITCODE -ne 0) { $failed += "test_resume" }
+Invoke-Step "3/6 核心单元测试" {
+    & $python tools\test_core.py
+}
 
-Write-Host "== 4/4 脚本取链" -ForegroundColor Cyan
-& $python tools\check_scripts.py --jobs 12
-if ($LASTEXITCODE -ne 0) { $failed += "check_scripts" }
+Invoke-Step "4/6 界面布局回归" {
+    & $python tools\test_layout.py
+}
+
+Invoke-Step "5/6 续传回归" {
+    & $python tools\test_resume.py
+}
+
+Invoke-Step "6/6 脚本取链" {
+    & $python tools\check_scripts.py --jobs 12
+}
 
 if ($failed.Count -gt 0) {
     Write-Host ""

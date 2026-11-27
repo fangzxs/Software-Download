@@ -6,6 +6,7 @@ import json
 import time
 from pathlib import Path
 
+from core import checkpoint
 from core.utils import atomic_write_text
 
 
@@ -112,44 +113,8 @@ def completed_record(task, item_name=None) -> dict:
 
 
 def has_valid_part(record) -> bool:
-    """Check that the saved partial file and its sidecar are resumable.
-
-    Range mode preallocates the whole file, so validate completed ranges from
-    the sidecar. Stream mode uses a contiguous byte count.
-    """
-    part = record.get("part")
-    try:
-        path = Path(part) if part else None
-        if path is None or not path.is_file():
-            return False
-        total = int(record.get("total_bytes") or 0)
-        size = path.stat().st_size
-        if size <= 0 or (total > 0 and size > total):
-            return False
-        meta_path = path.with_name(path.name + ".json")
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        if not isinstance(meta, dict) or int(meta.get("total") or 0) != total:
-            return False
-        if meta.get("url") != record.get("url"):
-            return False
-        mode = meta.get("mode")
-        if mode == "stream":
-            done = int(meta.get("done") or 0)
-            return 0 < done <= size and (total <= 0 or done <= total)
-        if mode == "ranges":
-            ranges = meta.get("done")
-            if not isinstance(ranges, list) or not ranges:
-                return False
-            for pair in ranges:
-                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
-                    return False
-                start, end = int(pair[0]), int(pair[1])
-                if start < 0 or end < start or (total > 0 and end >= total):
-                    return False
-            return True
-        return False
-    except (OSError, ValueError, TypeError):
-        return False
+    """用统一的 sidecar 规则校验记录是否仍可续传。"""
+    return checkpoint.valid(record)
 
 
 __all__ = [

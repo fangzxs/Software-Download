@@ -1,6 +1,5 @@
 """下载核心：任务状态、分段下载、断点续传、低速重连、取消与清理。"""
 
-import json
 import os
 import re
 import shutil
@@ -14,6 +13,7 @@ from urllib.request import Request, urlopen
 
 import requests
 
+from core import checkpoint
 from core.constants import UA
 from core.utils import safe_name
 
@@ -130,7 +130,7 @@ def clean_task_files(task: DownloadTask, keep_part: bool = False):
     取消或成功后调用默认参数彻底清理。
     """
     if not keep_part:
-        for path in _part_files(task):
+        for path in checkpoint.part_files(task):
             try:
                 if path.exists():
                     path.unlink()
@@ -147,23 +147,11 @@ def clean_task_files(task: DownloadTask, keep_part: bool = False):
 
 def _drop_part(task: DownloadTask):
     """成功后只清理 .part 与断点信息，成品文件保留。"""
-    for path in _part_files(task):
+    for path in checkpoint.part_files(task):
         try:
             path.unlink(missing_ok=True)
         except OSError:
             pass
-
-
-def _part_files(task: DownloadTask):
-    paths = []
-    if task.tmp:
-        paths.append(task.tmp)
-        paths.append(_meta_path(task.tmp))
-    return paths
-
-
-def _meta_path(tmp: Path) -> Path:
-    return tmp.with_name(tmp.name + ".json")
 
 
 def _check_cancel(task: DownloadTask):
@@ -245,68 +233,6 @@ def _content_range_total(value):
     return int(match.group(1)) if match else 0
 
 
-# ---------- 断点信息 ----------
-
-
-def _load_meta(task: DownloadTask, total: int) -> dict:
-    """读取断点信息；地址或大小对不上就当作没有。"""
-    if not task.tmp:
-        return {}
-    try:
-        data = json.loads(_meta_path(task.tmp).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(data, dict):
-        return {}
-    try:
-        saved_total = int(data.get("total") or 0)
-    except (TypeError, ValueError):
-        return {}
-    if data.get("url") != task.url or saved_total != total:
-        return {}
-    return data
-
-
-def _save_meta(task: DownloadTask, total: int, done):
-    """Atomic sidecar update; done is ranges or contiguous stream bytes."""
-    if not task.tmp:
-        return
-    payload = {"url": task.url, "total": total, "done": done}
-    payload["mode"] = "stream" if isinstance(done, int) else "ranges"
-    meta_path = _meta_path(task.tmp)
-    temp_path = meta_path.with_name(meta_path.name + ".tmp")
-    try:
-        temp_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        os.replace(temp_path, meta_path)
-    except OSError:
-        try:
-            temp_path.unlink(missing_ok=True)
-        except OSError:
-            pass
-
-
-def _reset_part(task: DownloadTask, total: int):
-    """重建 .part 并清掉旧断点信息。分段模式下稀疏预分配以便随机写。"""
-    with open(task.tmp, "wb") as handle:
-        handle.truncate(total)
-    try:
-        _meta_path(task.tmp).unlink(missing_ok=True)
-    except OSError:
-        pass
-
-
-def _completed_ranges(meta, segments):
-    completed = set()
-    for item in meta.get("done") or []:
-        try:
-            start, end = int(item[0]), int(item[1])
-        except (TypeError, ValueError, IndexError):
-            continue
-        if (start, end) in segments:
-            completed.add((start, end))
-    return completed
-
-
 # ---------- 单连接下载 / 续传 ----------
 
 
@@ -321,7 +247,7 @@ def _download_with_requests(task: DownloadTask, progress_cb):
         with requests.get(task.url, headers=headers, stream=True, timeout=(10, 60)) as probe:
             if probe.status_code == 206:
                 total = _content_range_total(probe.headers.get("Content-Range"))
-                meta = _load_meta(task, total)
+                meta = checkpoint.load(task.tmp, task.url, total)
                 try:
                     saved = int(meta.get("done") or 0)
                 except (TypeError, ValueError):
@@ -382,13 +308,13 @@ def _download_with_requests(task: DownloadTask, progress_cb):
                     # Persist exact byte offset every 2 MiB and on every stream exit.
                     if task.done_bytes - last_save >= 2 * 1024 * 1024:
                         handle.flush()
-                        _save_meta(task, task.total_bytes, task.done_bytes)
+                        checkpoint.save(task.tmp, task.url, task.total_bytes, task.done_bytes)
                         last_save = task.done_bytes
                 handle.flush()
                 os.fsync(handle.fileno())
         finally:
             if task.done_bytes > last_save:
-                _save_meta(task, task.total_bytes, task.done_bytes)
+                checkpoint.save(task.tmp, task.url, task.total_bytes, task.done_bytes)
 
     _check_cancel(task)
     os.replace(tmp, dest)
@@ -479,18 +405,18 @@ def _download_with_ranges(task: DownloadTask, progress_cb):
         for start in range(0, total, range_size)
     ]
 
-    meta = _load_meta(task, total)
+    meta = checkpoint.load(task.tmp, task.url, total)
     completed = set()
     if meta and meta.get("mode") == "ranges" and tmp.exists():
-        completed = _completed_ranges(meta, segments)
+        completed = checkpoint.completed_ranges(meta, segments)
     if completed:
         task.resumed = True
         # Map the current worker/segment layout to the saved sidecar. The .part
         # is sparse-preallocated, so stat().st_size is NOT resume progress.
-        _save_meta(task, total, sorted(completed))
+        checkpoint.save(task.tmp, task.url, total, sorted(completed))
     else:
         completed = set()
-        _reset_part(task, total)
+        checkpoint.reset(task.tmp, total)
     # On resume, discard segment markers for any incompatible layout so those
     # byte ranges are downloaded again rather than trusted accidentally.
 
@@ -504,7 +430,7 @@ def _download_with_ranges(task: DownloadTask, progress_cb):
     def mark_done(start, end):
         with meta_lock:
             completed.add((start, end))
-            _save_meta(task, total, sorted(completed))
+            checkpoint.save(task.tmp, task.url, total, sorted(completed))
 
     def download_segment(start, end):
         """下载一个分段；每段使用独立连接和独立文件句柄。"""
@@ -605,7 +531,7 @@ def download_file(task: DownloadTask, progress_cb):
             raise
 
         # 回退到 urllib 前清理 requests 这次留下的空/半截临时文件与计数
-        for path in _part_files(task):
+        for path in checkpoint.part_files(task):
             try:
                 path.unlink(missing_ok=True)
             except OSError:

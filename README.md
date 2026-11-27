@@ -36,18 +36,21 @@ Windows 桌面软件下载工具：内置 57 个官方下载脚本，按分类�
 
 ```text
 app.py                 入口（单实例 + 启动）
-ui/                    界面：主窗口、软件库、下载、设置、日志、控件、主题
+ui/                    界面：主窗口、软件库、下载、设置、日志、图标、控件、主题
 download/              下载核心：调度器 manager、下载器 downloader
-core/                  基础设施：脚本加载、任务持久化、格式化工具、常量
+core/                  基础设施：脚本加载、设置、缓存、断点、任务持久化、工具、常量
 scripts/分类/软件/      每个软件一个 main.py + 任意图片图标
 tools/                 校验与测试脚本
 docs/                  使用说明、开发说明、截图
 release/               打包产物（不入库）
 ```
 
+打包出的 exe 在“属性 → 详细信息”里显示版本号（当前 1.1.0），版本号来自
+`core/constants.py` 的 `APP_VERSION`。
+
 ## 校验与测试
 
-一条命令跑完静态检查、续传回归和全部脚本取链：
+一条命令跑完静态检查、核心单元测试、界面布局回归、续传回归和全部脚本取链：
 
 ```powershell
 .\tools\check_all.ps1
@@ -58,6 +61,8 @@ release/               打包产物（不入库）
 ```powershell
 .\.venv\Scripts\python.exe tools\check_scripts.py   # 57 个脚本能否取链
 .\.venv\Scripts\python.exe tools\test_resume.py     # 单流/分段续传回归
+.\.venv\Scripts\python.exe tools\test_core.py       # 设置/缓存/断点/会话
+.\.venv\Scripts\python.exe tools\test_layout.py     # 下载列表对齐与图标
 .\.venv\Scripts\python.exe tools\self_test.py       # 打包后自检
 ```
 

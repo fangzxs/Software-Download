@@ -26,10 +26,17 @@ foreach ($dir in @("build", "dist")) {
     }
 }
 
+& $python tools\make_version_file.py (Join-Path $root "build\version_info.txt")
+if ($LASTEXITCODE -ne 0) {
+    throw "生成版本资源失败。"
+}
+$versionFile = Join-Path $root "build\version_info.txt"
+
 & $python -m PyInstaller `
     --noconfirm --clean --onefile --windowed `
     --name "软件下载器" `
     --manifest $manifest `
+    --version-file $versionFile `
     --hidden-import platform `
     --hidden-import PIL.ImageFont `
     --add-data "$srcScripts;scripts" `

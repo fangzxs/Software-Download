@@ -3,7 +3,6 @@
 import json
 import os
 import queue
-import tempfile
 import threading
 import time
 import tkinter as tk
@@ -11,9 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from PIL import Image, ImageDraw, ImageTk
-
-from core import session
+from core import fetch_cache, session, settings_store
 from core.constants import APP_NAME
 from core.script_loader import SCRIPTS_DIR, load_scripts
 from core.utils import (
@@ -27,6 +24,7 @@ from download.downloader import DownloadTask, clean_task_files
 from download.manager import DownloadManager
 
 from .download import DownloadPage
+from .icons import IconStore, app_icon_source, apply_window_icon
 from .log import LogPage
 from .settings import SettingsPage
 from .software import SoftwarePage
@@ -39,7 +37,6 @@ from .theme import (
     SUBTLE,
     TEXT,
     WHITE,
-    app_icon_path,
     f,
 )
 from .widgets import NavItem, Tooltip
@@ -61,7 +58,7 @@ class App(tk.Tk):
         self.minsize(1000, 640)
         self.configure(bg=BG)
         self._alive = True
-        self._icons = {}
+        self.icons = IconStore()
         self._toast_job = None
         self._poll_id = None
         self._poll_count = 0
@@ -121,45 +118,10 @@ class App(tk.Tk):
 
     @staticmethod
     def _sanitize_out_dir(raw):
-        """保存目录落在临时目录时退回默认目录，避免被系统清理后无法下载。"""
-        default = str(Path.home() / "Downloads" / "SoftwareDownloader")
-        if not raw:
-            return default
-        try:
-            resolved = Path(raw).expanduser().resolve()
-            temp_root = Path(tempfile.gettempdir()).resolve()
-        except OSError:
-            return str(raw)
-        try:
-            resolved.relative_to(temp_root)
-        except ValueError:
-            return str(resolved)
-        # 临时目录仍然存在时保留（例如自检），不存在才回退
-        if resolved.is_dir():
-            return str(resolved)
-        return default
+        return settings_store.sanitize_out_dir(raw)
 
     def _load_settings(self):
-        default_dir = str(Path.home() / "Downloads" / "SoftwareDownloader")
-        data = {}
-        try:
-            raw = json.loads(self.settings_file.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                data = raw
-        except (OSError, ValueError):
-            pass
-        out_dir = str(data.get("out_dir") or default_dir)
-        try:
-            max_concurrent = int(data.get("max_concurrent", 2))
-        except (TypeError, ValueError):
-            max_concurrent = 2
-        return {
-            "out_dir": out_dir,
-            "max_concurrent": max(1, min(8, max_concurrent)),
-            "notify_done": bool(data.get("notify_done", True)),
-            "open_after_done": bool(data.get("open_after_done", False)),
-            "auto_fetch": bool(data.get("auto_fetch", True)),
-        }
+        return settings_store.load(self.settings_file)
 
     def _auto_fetch_if_enabled(self):
         """启动后按设置自动获取一次链接；缓存仍新鲜时跳过。"""
@@ -178,31 +140,13 @@ class App(tk.Tk):
     # ---------- 获取结果缓存 ----------
 
     def _cache_fresh(self):
-        if not self.fetch_cached_at:
-            return False
-        return (time.time() - self.fetch_cached_at) < FETCH_CACHE_TTL
+        return fetch_cache.is_fresh(self.fetch_cached_at)
 
     def _load_fetch_cache(self):
         """启动时读取上次获取结果，新鲜就直接展示版本号。"""
-        try:
-            data = json.loads(self.fetch_cache_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        cached, saved_at = fetch_cache.load(self.fetch_cache_file)
+        if not cached:
             return
-        if not isinstance(data, dict):
-            return
-        saved_at = data.get("saved_at")
-        cached = data.get("items")
-        if (
-            isinstance(saved_at, bool)
-            or not isinstance(saved_at, (int, float))
-            or saved_at <= 0
-            or not isinstance(cached, dict)
-        ):
-            return
-        age = time.time() - float(saved_at)
-        if age < 0 or age >= FETCH_CACHE_TTL:
-            return
-
         by_name = {
             item["name"]: idx for idx, item in enumerate(self.items)
         }
@@ -227,24 +171,16 @@ class App(tk.Tk):
             self.results[idx] = merged
             restored += 1
         if restored:
-            self.fetch_cached_at = float(saved_at)
+            self.fetch_cached_at = saved_at
             self.log(f"已恢复 {restored} 个上次获取的链接")
 
     def _save_fetch_cache(self):
-        payload = {
-            "saved_at": time.time(),
-            "items": {
-                self.items[idx]["name"]: {
-                    key: value
-                    for key, value in info.items()
-                    if key != "_module"
-                }
+        fetch_cache.save(
+            self.fetch_cache_file,
+            {
+                self.items[idx]["name"]: fetch_cache.strip_internal(info)
                 for idx, info in self.results.items()
             },
-        }
-        atomic_write_text(
-            self.fetch_cache_file,
-            json.dumps(payload, ensure_ascii=False, indent=2),
         )
 
     def _update_fetch_hint(self):
@@ -275,10 +211,7 @@ class App(tk.Tk):
             self.start_fetch()
 
     def _save_settings(self):
-        atomic_write_text(
-            self.settings_file,
-            json.dumps(self.settings, ensure_ascii=False, indent=2),
-        )
+        settings_store.save(self.settings_file, self.settings)
 
     def _load_history(self):
         try:
@@ -1106,49 +1039,10 @@ class App(tk.Tk):
         style.configure("Demo.TCombobox", padding=4)
 
     def _icon(self):
-        try:
-            path = app_icon_path()
-            if not path:
-                return
-            image = Image.open(path).convert("RGBA")
-            self._app_icon = ImageTk.PhotoImage(image)
-            self.iconphoto(True, self._app_icon)
-        except Exception:
-            pass
+        apply_window_icon(self)
 
     def get_icon(self, source, size):
-        key = (str(source), size)
-        if key in self._icons:
-            return self._icons[key]
-        path = Path(source) if source else None
-        name = Path(str(source)).stem if source else "?"
-        try:
-            if path and path.is_file():
-                image = Image.open(path).convert("RGBA")
-            else:
-                image = self._fallback_icon(name)
-        except Exception:
-            image = self._fallback_icon(name)
-        image = image.resize((size, size), Image.LANCZOS)
-        photo = ImageTk.PhotoImage(image)
-        self._icons[key] = photo
-        return photo
-
-    def _fallback_icon(self, name):
-        colors = ("#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6")
-        color = colors[sum(ord(ch) for ch in name) % len(colors)]
-        image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(image)
-        draw.rounded_rectangle((2, 2, 62, 62), radius=14, fill=color)
-        text = (name[:1] or "?").upper()
-        try:
-            from PIL import ImageFont
-
-            font = ImageFont.truetype("msyh.ttc", 30)
-        except Exception:
-            font = None
-        draw.text((32, 32), text, fill="white", font=font, anchor="mm")
-        return image
+        return self.icons.get(source, size)
 
     def _shell(self):
         self._build_sidebar()
@@ -1180,16 +1074,8 @@ class App(tk.Tk):
 
         brand = tk.Frame(sidebar, bg=SIDEBAR)
         brand.pack(fill="x", padx=18, pady=(20, 26))
-        try:
-            path = app_icon_path()
-            if not path:
-                raise FileNotFoundError
-            image = Image.open(path).convert("RGBA")
-            image = image.resize((34, 34), Image.LANCZOS)
-            self._brand_icon = ImageTk.PhotoImage(image)
-            tk.Label(brand, image=self._brand_icon, bg=SIDEBAR).pack(side="left")
-        except Exception:
-            tk.Label(brand, text="↓", bg=BLUE, fg=WHITE, font=f(18)).pack(side="left")
+        self._brand_icon = self.icons.get(app_icon_source(), 34)
+        tk.Label(brand, image=self._brand_icon, bg=SIDEBAR).pack(side="left")
         brand_text = tk.Frame(brand, bg=SIDEBAR)
         brand_text.pack(side="left", padx=(10, 0))
         tk.Label(
