@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>C 极简列表</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+body {
+  width: 1440px; height: 900px; overflow: hidden;
+  background: #fbfbfd; color: #15171c;
+  font: 14px/1.55 "Microsoft YaHei UI", "Segoe UI", sans-serif;
+}
+.wrap { width: 1020px; margin: 0 auto; padding: 40px 0 0; }
+.top { display: flex; align-items: center; gap: 18px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #6d5efc; box-shadow: 0 0 0 4px rgba(109,94,252,.14); }
+.top .spacer { flex: 1; }
+.search {
+  width: 300px; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: #f2f2f6; border-radius: 10px; color: #9a9aa8; font-size: 13px;
+}
+.avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg,#6d5efc,#a78bfa); }
+
+.hero { margin: 54px 0 26px; }
+.hero h1 { font-size: 34px; letter-spacing: -0.6px; font-weight: 700; }
+.hero p { color: #767683; font-size: 14px; margin-top: 8px; }
+
+.filters { display: flex; gap: 6px; margin: 26px 0 6px; }
+.pill {
+  padding: 7px 14px; border-radius: 99px; font-size: 13px; color: #5c5c68;
+  background: #f3f3f7; border: 1px solid transparent;
+}
+.pill.on { background: #15171c; color: #fff; }
+
+.list { margin-top: 18px; border-top: 1px solid #ececf1; }
+.item {
+  display: grid; grid-template-columns: 40px 1fr 120px 110px 74px;
+  align-items: center; gap: 16px; padding: 15px 8px;
+  border-bottom: 1px solid #ececf1;
+}
+.item:hover { background: #f8f8fb; }
+.item.picked { background: #f6f5ff; }
+.ic {
+  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  color: #fff; font-size: 14px; font-weight: 700;
+}
+.nm { font-size: 14px; font-weight: 600; letter-spacing: .1px; }
+.sub { font-size: 12px; color: #8b8b99; }
+.tag { font-size: 12px; color: #8b8b99; }
+.ver { font-size: 12px; color: #6d5efc; font-variant-numeric: tabular-nums; }
+.add {
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid #e2e2ea;
+  display: grid; place-items: center; color: #6d5efc; font-size: 15px; background: #fff;
+  justify-self: end;
+}
+.item.picked .add { background: #6d5efc; color: #fff; border-color: #6d5efc; }
+
+.foot {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 108px;
+  background: rgba(255,255,255,.92); backdrop-filter: blur(14px);
+  border-top: 1px solid #ececf1;
+  display: flex; align-items: center; justify-content: center; gap: 26px;
+}
+.taskline { width: 560px; }
+.taskline .t { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 7px; }
+.taskline .t span { color: #8b8b99; font-size: 12px; }
+.track { height: 5px; background: #ececf1; border-radius: 99px; overflow: hidden; }
+.track i { display: block; height: 100%; background: #6d5efc; border-radius: 99px; }
+.cta {
+  padding: 12px 26px; border-radius: 12px; background: #15171c; color: #fff;
+  font-size: 14px; font-weight: 600; letter-spacing: .2px;
+}
+.count { font-size: 12px; color: #8b8b99; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="dot"></span>软件下载器</div>
+    <div class="spacer"></div>
+    <div class="search">⌕ 搜索 62 个软件</div>
+    <div class="avatar"></div>
+  </div>
+
+  <div class="hero">
+    <h1>把软件从官网直接拿下来</h1>
+    <p>官方地址实时解析，支持断点续传与多线程分段。</p>
+  </div>
+
+  <div class="filters">
+    <span class="pill on">全部 62</span>
+    <span class="pill">浏览器 3</span>
+    <span class="pill">办公协作 6</span>
+    <span class="pill">编程开发 10</span>
+    <span class="pill">系统工具 11</span>
+    <span class="pill">游戏娱乐 8</span>
+  </div>
+
+  <div class="list">
+    <div class="item picked">
+      <div class="ic" style="background:#4285f4">C</div>
+      <div><div class="nm">Google Chrome</div><div class="sub">浏览器 · 官方离线安装包</div></div>
+      <div class="tag">浏览器</div><div class="ver">141.0</div><div class="add">✓</div>
+    </div>
+    <div class="item">
+      <div class="ic" style="background:#22c55e">语</div>
+      <div><div class="nm">语雀</div><div class="sub">桌面客户端 · 169 MB</div></div>
+      <div class="tag">办公协作</div><div class="ver">4.2.1</div><div class="add">＋</div>
+    </div>
+    <div class="item">
+      <div class="ic" style="background:#7c3aed">VS</div>
+      <div><div class="nm">Visual Studio 2026</div><div class="sub">社区版引导程序 · 4.4 MB</div></div>
+      <div class="tag">编程开发</div><div class="ver">18.12.1</div><div class="add">＋</div>
+    </div>
+    <div class="item picked">
+      <div class="ic" style="background:#0ea5e9">7</div>
+      <div><div class="nm">7-Zip</div><div class="sub">压缩工具 · 64 位</div></div>
+      <div class="tag">压缩解压</div><div class="ver">26.06</div><div class="add">✓</div>
+    </div>
+    <div class="item">
+      <div class="ic" style="background:#e2483d">W</div>
+      <div><div class="nm">WPS Office</div><div class="sub">办公套件 · 官方直链</div></div>
+      <div class="tag">办公协作</div><div class="ver">12.1</div><div class="add">＋</div>
+    </div>
+    <div class="item">
+      <div class="ic" style="background:#1b2838">S</div>
+      <div><div class="nm">Steam</div><div class="sub">游戏平台 · 官方安装器</div></div>
+      <div class="tag">游戏娱乐</div><div class="ver">latest</div><div class="add">＋</div>
+    </div>
+    <div class="item">
+      <div class="ic" style="background:#f1502f">G</div>
+      <div><div class="nm">Git for Windows</div><div class="sub">版本控制 · 64 位安装包</div></div>
+      <div class="tag">编程开发</div><div class="ver">2.47.1</div><div class="add">＋</div>
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  <div class="taskline">
+    <div class="t"><b>7-Zip · 7z2606-x64.exe</b><span>640 KB/s · 剩余 12s</span></div>
+    <div class="track"><i style="width:63%"></i></div>
+  </div>
+  <div class="count">已选 2 个</div>
+  <div class="cta">开始下载</div>
+</div>
+</body>
+</html>

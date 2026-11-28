@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>D 专业密集</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+body {
+  width: 1440px; height: 900px; overflow: hidden; background: #eef0f4; color: #1f2430;
+  font: 13px/1.5 "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  display: flex; flex-direction: column;
+}
+.menu {
+  height: 34px; background: #fff; border-bottom: 1px solid #dfe3ea;
+  display: flex; align-items: center; gap: 4px; padding: 0 10px; font-size: 12px; color: #46506a;
+}
+.menu span { padding: 5px 10px; border-radius: 5px; }
+.menu span:hover { background: #f0f2f6; }
+.menu .spacer { flex: 1; }
+
+.toolbar {
+  height: 46px; background: #f7f8fa; border-bottom: 1px solid #dfe3ea;
+  display: flex; align-items: center; gap: 8px; padding: 0 12px;
+}
+.tb {
+  display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 5px;
+  border: 1px solid #d8dde6; background: #fff; font-size: 12px; color: #2c3444;
+}
+.tb.main { background: #1d6fe0; border-color: #1a63c8; color: #fff; font-weight: 600; }
+.tb.ghost { background: transparent; border-color: transparent; color: #5b6478; }
+.search {
+  margin-left: auto; width: 260px; display: flex; align-items: center; gap: 7px;
+  background: #fff; border: 1px solid #d8dde6; border-radius: 5px; padding: 6px 10px;
+  color: #97a0b2; font-size: 12px;
+}
+
+.top { flex: 1; display: flex; min-height: 0; }
+.tree {
+  width: 210px; background: #fff; border-right: 1px solid #dfe3ea; padding: 10px 0;
+  display: flex; flex-direction: column;
+}
+.tree .group { padding: 6px 14px; font-size: 11px; color: #97a0b2; letter-spacing: .4px; }
+.tree a {
+  display: flex; justify-content: space-between; padding: 6px 14px 6px 26px;
+  color: #38415a; text-decoration: none; font-size: 12px;
+}
+.tree a.on { background: #e8f1fe; color: #1a63c8; font-weight: 600; border-right: 2px solid #1d6fe0; }
+.tree a em { font-style: normal; color: #97a0b2; font-size: 11px; }
+
+.panel { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #fff; }
+.crumb { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid #eef1f5; font-size: 12px; color: #5b6478; }
+.crumb b { color: #1f2430; }
+
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+thead th {
+  position: sticky; top: 0; background: #f4f6f9; border-bottom: 1px solid #dfe3ea;
+  text-align: left; font-weight: 600; color: #46506a; padding: 8px 12px; font-size: 12px;
+}
+tbody td { padding: 7px 12px; border-bottom: 1px solid #f0f2f6; }
+tbody tr:nth-child(even) { background: #fafbfd; }
+tbody tr.on { background: #e8f1fe; }
+.name { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+.ic {
+  width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center;
+  color: #fff; font-size: 11px; font-weight: 700; flex: none;
+}
+.mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: #5b6478; }
+.state { font-size: 12px; }
+.state.ok { color: #1a8f5a; }
+.state.run { color: #1a63c8; }
+.pbar { width: 90px; height: 5px; background: #e6eaf0; border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; }
+.pbar i { display: block; height: 100%; background: #1d6fe0; }
+
+.bottom { height: 176px; border-top: 1px solid #dfe3ea; background: #fff; display: flex; flex-direction: column; }
+.bt { height: 30px; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-bottom: 1px solid #eef1f5; font-size: 12px; color: #46506a; }
+.bt b { color: #1f2430; }
+.bt .spacer { flex: 1; }
+.bt .mini { padding: 3px 9px; border: 1px solid #d8dde6; border-radius: 4px; font-size: 11px; color: #46506a; }
+.status {
+  height: 26px; background: #f7f8fa; border-top: 1px solid #dfe3ea;
+  display: flex; align-items: center; gap: 18px; padding: 0 12px; font-size: 11px; color: #5b6478;
+}
+.status .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div class="menu">
+  <span>文件</span><span>任务</span><span>工具</span><span>帮助</span>
+  <span class="spacer"></span>
+  <span>设置</span>
+</div>
+
+<div class="toolbar">
+  <div class="tb main">↓ 开始下载</div>
+  <div class="tb">❚❚ 暂停</div>
+  <div class="tb">■ 停止</div>
+  <div class="tb ghost">打开目录</div>
+  <div class="tb ghost">检查更新</div>
+  <div class="search">⌕ 在当前列表搜索</div>
+</div>
+
+<div class="top">
+  <nav class="tree">
+    <div class="group">分类</div>
+    <a class="on" href="#">全部软件 <em>62</em></a>
+    <a href="#">下载工具 <em>5</em></a>
+    <a href="#">办公协作 <em>6</em></a>
+    <a href="#">压缩解压 <em>3</em></a>
+    <a href="#">图形图像 <em>2</em></a>
+    <a href="#">浏览器 <em>3</em></a>
+    <a href="#">游戏娱乐 <em>8</em></a>
+    <a href="#">系统工具 <em>11</em></a>
+    <a href="#">编程开发 <em>10</em></a>
+    <a href="#">远程控制 <em>2</em></a>
+    <a href="#">通讯社交 <em>4</em></a>
+    <a href="#">音乐视频 <em>8</em></a>
+  </nav>
+
+  <section class="panel">
+    <div class="crumb">软件库 / <b>全部软件</b> · 共 62 项</div>
+    <div style="flex:1; overflow:hidden">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:30%">名称</th>
+            <th style="width:12%">分类</th>
+            <th style="width:12%">版本</th>
+            <th style="width:22%">文件名</th>
+            <th style="width:12%">大小</th>
+            <th style="width:12%">状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="on"><td><div class="name"><span class="ic" style="background:#4285f4">C</span>Google Chrome</div></td><td>浏览器</td><td class="mono">141.0.7390</td><td class="mono">ChromeStandaloneSetup64.exe</td><td class="mono">112 MB</td><td class="state run">下载中 63%</td></tr>
+          <tr><td><div class="name"><span class="ic" style="background:#e2483d">W</span>WPS Office</div></td><td>办公协作</td><td class="mono">12.1.0</td><td class="mono">wps_office_setup.exe</td><td class="mono">248 MB</td><td class="state">就绪</td></tr>
+          <tr><td><div class="name"><span class="ic" style="background:#22c55e">语</span>语雀</div></td><td>办公协作</td><td class="mono">4.2.1.1333</td><td class="mono">Yuque-4.2.1.1333.exe</td><td class="mono">169 MB</td><td class="state ok">已完成</td></tr>
+          <tr class="on"><td><div class="name"><span class="ic" style="background:#7c3aed">VS</span>Visual Studio 2026</div></td><td>编程开发</td><td class="mono">18.12.1</td><td class="mono">VisualStudioSetup.exe</td><td class="mono">4.4 MB</td><td class="state">排队中</td></tr>
+          <tr><td><div class="name"><span class="ic" style="background:#0ea5e9">7</span>7-Zip</div></td><td>压缩解压</td><td class="mono">26.06</td><td class="mono">7z2606-x64.exe</td><td class="mono">1.7 MB</td><td class="state">就绪</td></tr>
+          <tr><td><div class="name"><span class="ic" style="background:#1b2838">S</span>Steam</div></td><td>游戏娱乐</td><td class="mono">latest</td><td class="mono">SteamSetup.exe</td><td class="mono">2.9 MB</td><td class="state">就绪</td></tr>
+          <tr><td><div class="name"><span class="ic" style="background:#1677ff">钉</span>钉钉</div></td><td>办公协作</td><td class="mono">latest</td><td class="mono">DingTalkSetup.exe</td><td class="mono">196 MB</td><td class="state">就绪</td></tr>
+          <tr><td><div class="name"><span class="ic" style="background:#f1502f">G</span>Git for Windows</div></td><td>编程开发</td><td class="mono">2.47.1</td><td class="mono">Git-2.47.1-64-bit.exe</td><td class="mono">62 MB</td><td class="state">就绪</td></tr>
+          <tr><td><div class="name"><span class="ic" style="background:#1d63ed">D</span>Docker Desktop</div></td><td>编程开发</td><td class="mono">latest</td><td class="mono">DockerDesktopInstaller.exe</td><td class="mono">512 MB</td><td class="state">就绪</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="bottom">
+  <div class="bt"><b>下载任务</b><span>2 个进行中 · 总速度 6.4 MB/s</span><span class="spacer"></span><span class="mini">全部暂停</span><span class="mini">清除已完成</span></div>
+  <table style="flex:1">
+    <thead><tr><th style="width:26%">文件名</th><th style="width:16%">进度</th><th style="width:10%">速度</th><th style="width:10%">剩余</th><th style="width:34%">来源</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">ChromeStandaloneSetup64.exe</td><td><span class="pbar"><i style="width:63%"></i></span> 63%</td><td class="mono">640 KB/s</td><td class="mono">12s</td><td class="mono">dl.google.com</td></tr>
+      <tr><td class="mono">7z2606-x64.exe</td><td><span class="pbar"><i style="width:100%; background:#1a8f5a"></i></span> 100%</td><td class="mono">—</td><td class="mono">—</td><td class="mono">7-zip.org</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<div class="status">
+  <span>就绪</span><span>已选 2 项</span>
+  <span class="spacer"></span>
+  <span>系统代理：开启</span><span>并发 3</span><span>下载目录 C:\Users\root\Downloads\SoftwareDownloader</span>
+</div>
+</body>
+</html>

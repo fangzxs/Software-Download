@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>A 深色极光</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+body {
+  width: 1440px; height: 900px; overflow: hidden;
+  background: #0a0d13; color: #e6e9f0;
+  font: 14px/1.5 "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  display: flex;
+}
+.glow {
+  position: fixed; width: 620px; height: 620px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(79,140,255,.20), transparent 65%);
+  top: -260px; left: 120px; pointer-events: none;
+}
+.glow.two { background: radial-gradient(circle, rgba(139,92,246,.18), transparent 65%); left: 760px; top: -180px; }
+
+.side {
+  width: 216px; padding: 22px 14px; display: flex; flex-direction: column; gap: 20px;
+  border-right: 1px solid #1b2130; background: rgba(14,17,24,.72); backdrop-filter: blur(18px);
+}
+.brand { display: flex; gap: 11px; align-items: center; padding: 0 6px; }
+.mark {
+  width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  background: linear-gradient(135deg,#4f8cff,#8b5cf6); font-size: 19px; font-weight: 700;
+  box-shadow: 0 8px 22px rgba(79,140,255,.4);
+}
+.brand b { font-size: 15px; letter-spacing: .3px; }
+.brand span { display: block; font-size: 11px; color: #6b7488; }
+
+.nav { display: flex; flex-direction: column; gap: 3px; }
+.nav a {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 9px 11px; border-radius: 10px; color: #8b93a7; font-size: 13px; text-decoration: none;
+}
+.nav a.on { background: rgba(79,140,255,.14); color: #d5e3ff; box-shadow: inset 0 0 0 1px rgba(79,140,255,.35); }
+.nav em { font-style: normal; font-size: 11px; color: #6b7488; }
+
+.side-foot { margin-top: auto; font-size: 11px; color: #5a6379; padding: 0 8px; }
+
+.main { flex: 1; display: flex; flex-direction: column; position: relative; }
+.top {
+  display: flex; align-items: center; gap: 18px; padding: 18px 26px;
+  border-bottom: 1px solid #1b2130;
+}
+.search {
+  width: 380px; display: flex; align-items: center; gap: 9px;
+  padding: 9px 14px; border-radius: 11px; background: #121722;
+  border: 1px solid #232b3a; color: #6b7488; font-size: 13px;
+}
+.chips { display: flex; gap: 8px; margin-left: 4px; }
+.chip {
+  padding: 7px 13px; border-radius: 9px; font-size: 12px; color: #8b93a7;
+  background: #121722; border: 1px solid #232b3a;
+}
+.chip.on { color: #cfe0ff; background: rgba(79,140,255,.14); border-color: rgba(79,140,255,.45); }
+.actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.sel { font-size: 12px; color: #6b7488; }
+.btn {
+  padding: 9px 18px; border-radius: 10px; border: 0; font: inherit; font-weight: 600; font-size: 13px;
+  color: #fff; background: linear-gradient(135deg,#4f8cff,#7b5cff);
+  box-shadow: 0 8px 20px rgba(79,140,255,.3);
+}
+.btn.ghost { background: #141a25; color: #9aa3b8; border: 1px solid #232b3a; box-shadow: none; }
+
+.grid {
+  flex: 1; padding: 20px 26px; display: grid; gap: 12px; align-content: start;
+  grid-template-columns: repeat(4, 1fr); overflow: hidden;
+}
+.card {
+  display: flex; align-items: center; gap: 12px; padding: 13px 15px;
+  border-radius: 14px; background: linear-gradient(180deg,#121722,#101520);
+  border: 1px solid #1e2534;
+}
+.card.hi { border-color: rgba(79,140,255,.75); background: linear-gradient(180deg,rgba(79,140,255,.14),rgba(79,140,255,.03)); }
+.ic {
+  width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center;
+  font-weight: 700; font-size: 17px; color: #fff; flex: none;
+}
+.nm { font-size: 13px; font-weight: 600; }
+.ct { font-size: 11px; color: #6b7488; }
+
+.tasks {
+  height: 216px; border-top: 1px solid #1b2130; background: rgba(12,15,22,.85);
+  padding: 14px 26px; display: flex; flex-direction: column; gap: 9px;
+}
+.tasks h3 { font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.badge { font-size: 11px; color: #cfe0ff; background: rgba(79,140,255,.16); border-radius: 20px; padding: 2px 9px; font-weight: 500; }
+.row {
+  display: grid; grid-template-columns: 1fr 220px 150px 90px; gap: 18px; align-items: center;
+  padding: 11px 15px; border-radius: 12px; background: #111621; border: 1px solid #1e2534;
+}
+.row .nm { font-size: 13px; }
+.row .fl { font-size: 11px; color: #6b7488; }
+.bar { height: 6px; border-radius: 99px; background: #1e2534; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg,#4f8cff,#8b5cf6); }
+.bar.done i { background: linear-gradient(90deg,#2fa97a,#35c48b); }
+.meta { font-size: 12px; color: #8b93a7; text-align: right; }
+.meta b { color: #e6e9f0; }
+.ops { display: flex; gap: 6px; justify-content: flex-end; }
+.ops span {
+  width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px;
+  background: #182030; color: #8b93a7; font-size: 11px; border: 1px solid #232b3a;
+}
+</style>
+</head>
+<body>
+<div class="glow"></div><div class="glow two"></div>
+
+<aside class="side">
+  <div class="brand"><div class="mark">↓</div><div><b>软件下载器</b><span>官网直链 · 断点续传</span></div></div>
+  <nav class="nav">
+    <a class="on" href="#">全部 <em>62</em></a>
+    <a href="#">下载工具 <em>5</em></a>
+    <a href="#">办公协作 <em>6</em></a>
+    <a href="#">压缩解压 <em>3</em></a>
+    <a href="#">图形图像 <em>2</em></a>
+    <a href="#">浏览器 <em>3</em></a>
+    <a href="#">游戏娱乐 <em>8</em></a>
+    <a href="#">系统工具 <em>11</em></a>
+    <a href="#">编程开发 <em>10</em></a>
+    <a href="#">远程控制 <em>2</em></a>
+    <a href="#">通讯社交 <em>4</em></a>
+    <a href="#">音乐视频 <em>8</em></a>
+  </nav>
+  <div class="side-foot">下载目录<br />C:\Users\root\Downloads\SoftwareDownloader</div>
+</aside>
+
+<main class="main">
+  <header class="top">
+    <div class="search">⌕ 搜索软件、分类、文件名…</div>
+    <div class="chips"><span class="chip on">全部</span><span class="chip">已下载</span><span class="chip">更新可用</span></div>
+    <div class="actions">
+      <span class="sel">已选 2 个</span>
+      <button class="btn ghost">设置</button>
+      <button class="btn">下载选中</button>
+    </div>
+  </header>
+
+  <section class="grid">
+    <div class="card hi"><div class="ic" style="background:#4285f4">C</div><div><div class="nm">Chrome</div><div class="ct">浏览器</div></div></div>
+    <div class="card"><div class="ic" style="background:#e2483d">W</div><div><div class="nm">WPS Office</div><div class="ct">办公协作</div></div></div>
+    <div class="card hi"><div class="ic" style="background:#22c55e">语</div><div><div class="nm">语雀</div><div class="ct">办公协作</div></div></div>
+    <div class="card"><div class="ic" style="background:#7c3aed">VS</div><div><div class="nm">Visual Studio 2026</div><div class="ct">编程开发</div></div></div>
+    <div class="card"><div class="ic" style="background:#0ea5e9">7</div><div><div class="nm">7-Zip</div><div class="ct">压缩解压</div></div></div>
+    <div class="card"><div class="ic" style="background:#1b2838">S</div><div><div class="nm">Steam</div><div class="ct">游戏娱乐</div></div></div>
+    <div class="card"><div class="ic" style="background:#1677ff">钉</div><div><div class="nm">钉钉</div><div class="ct">办公协作</div></div></div>
+    <div class="card"><div class="ic" style="background:#3b82f6">B</div><div><div class="nm">Bandizip</div><div class="ct">压缩解压</div></div></div>
+    <div class="card"><div class="ic" style="background:#f1502f">G</div><div><div class="nm">Git</div><div class="ct">编程开发</div></div></div>
+    <div class="card"><div class="ic" style="background:#1d63ed">D</div><div><div class="nm">Docker Desktop</div><div class="ct">编程开发</div></div></div>
+    <div class="card"><div class="ic" style="background:#31c27c">Q</div><div><div class="nm">QQ音乐</div><div class="ct">音乐视频</div></div></div>
+    <div class="card"><div class="ic" style="background:#f97316">图</div><div><div class="nm">图吧工具箱</div><div class="ct">系统工具</div></div></div>
+  </section>
+
+  <section class="tasks">
+    <h3>下载任务 <span class="badge">2</span></h3>
+    <div class="row">
+      <div><div class="nm">7-Zip</div><div class="fl">7z2606-x64.exe</div></div>
+      <div class="bar"><i style="width:63%"></i></div>
+      <div class="meta"><b>63.2%</b><br />640 KB/s · 剩余 12s</div>
+      <div class="ops"><span>❚❚</span><span>✕</span></div>
+    </div>
+    <div class="row">
+      <div><div class="nm">语雀</div><div class="fl">Yuque-4.2.1.1333.exe</div></div>
+      <div class="bar done"><i style="width:100%"></i></div>
+      <div class="meta"><b>已完成</b><br />169 MB · 8.4 MB/s</div>
+      <div class="ops"><span>↗</span></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
