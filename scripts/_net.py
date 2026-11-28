@@ -1,9 +1,64 @@
 """脚本公共工具：HTTP 请求、重定向解析、GitHub Release 资产选择。"""
 
+import os
 import re
+import time
 from urllib.parse import unquote, urlsplit
 
 import requests
+
+_PROXY_CACHE = {"at": 0.0, "proxies": {}}
+
+
+def _parse_proxy_server(value, default_port=80):
+    """把 Windows 注册表的 ProxyServer 解析成 requests 的 proxies。"""
+    text = str(value or "").strip()
+    if not text:
+        return {}
+    if "=" not in text:
+        address = text if ":" in text else "%s:%d" % (text, default_port)
+        url = "http://" + address
+        return {"http": url, "https": url}
+    proxies = {}
+    for part in text.split(";"):
+        if "=" not in part:
+            continue
+        scheme, address = part.split("=", 1)
+        scheme = scheme.strip().lower()
+        address = address.strip()
+        if scheme not in ("http", "https", "ftp") or not address:
+            continue
+        if ":" not in address:
+            address = "%s:%d" % (address, default_port)
+        proxies[scheme] = "http://" + address
+    return proxies
+
+
+def system_proxies():
+    """读取系统代理（30 秒缓存）；非 Windows 或未启用时返回空。"""
+    if os.name != "nt":
+        return {}
+    now = time.monotonic()
+    if now - _PROXY_CACHE["at"] < 30:
+        return dict(_PROXY_CACHE["proxies"])
+    proxies = {}
+    try:
+        import winreg
+
+        path = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+            enabled, _ = winreg.QueryValueEx(key, "ProxyEnable")
+            if int(enabled):
+                try:
+                    server, _ = winreg.QueryValueEx(key, "ProxyServer")
+                except FileNotFoundError:
+                    server = ""
+                proxies = _parse_proxy_server(server)
+    except (OSError, ValueError, ImportError):
+        proxies = {}
+    _PROXY_CACHE["at"] = now
+    _PROXY_CACHE["proxies"] = proxies
+    return dict(proxies)
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -15,6 +70,7 @@ HEADERS = {"User-Agent": UA}
 def get(url, headers=None, retries=2, **kwargs):
     """带重试的 GET，避免偶发 SSL/连接错误导致获取失败。"""
     kwargs.setdefault("timeout", (5, 10))
+    kwargs.setdefault("proxies", system_proxies() or None)
     last = None
     for attempt in range(retries):
         try:
@@ -48,6 +104,7 @@ def resolve_meta(url, headers=None, retries=2):
                 timeout=(5, 10),
                 allow_redirects=True,
                 stream=True,
+                proxies=system_proxies() or None,
             ) as r:
                 r.raise_for_status()
                 return r.url, dict(r.headers)

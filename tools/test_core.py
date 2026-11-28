@@ -11,7 +11,7 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE))
 
-from core import checkpoint, fetch_cache, session, settings_store  # noqa: E402
+from core import checkpoint, fetch_cache, proxy, session, settings_store  # noqa: E402
 
 
 def check(condition, message):
@@ -133,8 +133,29 @@ def test_session():
     check(missing.is_file(), "state file written")
 
 
+def test_proxy():
+    check(proxy.parse_proxy_server("") == {}, "empty proxy")
+    check(
+        proxy.parse_proxy_server("127.0.0.1:7890")
+        == {"http": "http://127.0.0.1:7890", "https": "http://127.0.0.1:7890"},
+        "single proxy server",
+    )
+    check(
+        proxy.parse_proxy_server("127.0.0.1")["http"] == "http://127.0.0.1:80",
+        "default port added",
+    )
+    parsed = proxy.parse_proxy_server("http=10.0.0.1:8080;https=10.0.0.1:8443;ftp=x")
+    check(parsed["http"] == "http://10.0.0.1:8080", "http entry")
+    check(parsed["https"] == "http://10.0.0.1:8443", "https entry")
+    check(parsed["ftp"] == "http://x:80", "ftp entry normalised")
+
+    proxy.set_enabled(False)
+    check(proxy.system_proxies(use_cache=False) == {}, "disabled proxy returns empty")
+    proxy.set_enabled(True)
+
+
 def main():
-    for test in (test_settings, test_fetch_cache, test_checkpoint, test_session):
+    for test in (test_settings, test_fetch_cache, test_checkpoint, test_session, test_proxy):
         test()
         print(f"ok  {test.__name__}")
     print("CORE TESTS OK")

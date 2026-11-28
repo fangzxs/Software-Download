@@ -9,11 +9,11 @@ import logging
 from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from pathlib import Path
 from urllib.parse import unquote
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener, urlopen
 
 import requests
 
-from core import checkpoint
+from core import checkpoint, proxy
 from core.constants import UA
 from core.utils import safe_name
 
@@ -244,7 +244,13 @@ def _download_with_requests(task: DownloadTask, progress_cb):
     if tmp.exists() and tmp.stat().st_size > 0:
         headers = _request_headers(task)
         headers["Range"] = "bytes=0-0"
-        with requests.get(task.url, headers=headers, stream=True, timeout=(10, 60)) as probe:
+        with requests.get(
+            task.url,
+            headers=headers,
+            stream=True,
+            timeout=(10, 60),
+            proxies=proxy.system_proxies() or None,
+        ) as probe:
             if probe.status_code == 206:
                 total = _content_range_total(probe.headers.get("Content-Range"))
                 meta = checkpoint.load(task.tmp, task.url, total)
@@ -268,7 +274,13 @@ def _download_with_requests(task: DownloadTask, progress_cb):
         headers["Range"] = f"bytes={offset}-"
 
     guard = _SpeedGuard.for_task(task)
-    with requests.get(task.url, headers=headers, stream=True, timeout=(10, 60)) as response:
+    with requests.get(
+        task.url,
+        headers=headers,
+        stream=True,
+        timeout=(10, 60),
+        proxies=proxy.system_proxies() or None,
+    ) as response:
         response.raise_for_status()
         if offset and response.status_code != 206:
             # Server ignored Range. Restart from byte zero with this response.
@@ -295,6 +307,7 @@ def _download_with_requests(task: DownloadTask, progress_cb):
             progress_cb(offset, task.total_bytes)
 
         last_save = offset
+        last_save_at = time.monotonic()
         try:
             with open(tmp, mode) as handle:
                 for chunk in response.iter_content(chunk_size=256 * 1024):
@@ -305,11 +318,18 @@ def _download_with_requests(task: DownloadTask, progress_cb):
                     task.done_bytes += len(chunk)
                     progress_cb(task.done_bytes, task.total_bytes)
                     guard.feed(len(chunk))
-                    # Persist exact byte offset every 2 MiB and on every stream exit.
-                    if task.done_bytes - last_save >= 2 * 1024 * 1024:
+                    # 每 2 MiB 或每 2 秒落一次断点：强制结束进程最多丢约 2 秒进度
+                    now = time.monotonic()
+                    if (
+                        task.done_bytes - last_save >= 2 * 1024 * 1024
+                        or now - last_save_at >= 2.0
+                    ):
                         handle.flush()
-                        checkpoint.save(task.tmp, task.url, task.total_bytes, task.done_bytes)
+                        checkpoint.save(
+                            task.tmp, task.url, task.total_bytes, task.done_bytes
+                        )
                         last_save = task.done_bytes
+                        last_save_at = now
                 handle.flush()
                 os.fsync(handle.fileno())
         finally:
@@ -330,10 +350,20 @@ def _download_with_requests(task: DownloadTask, progress_cb):
     return dest
 
 
+def _urlopen_with_proxy():
+    """urllib 回退路径也要走系统代理。"""
+    proxies = proxy.system_proxies()
+    if not proxies:
+        return urlopen
+    handler = ProxyHandler({scheme: url for scheme, url in proxies.items()})
+    return build_opener(handler).open
+
+
 def _download_with_urllib(task: DownloadTask, progress_cb):
     req = Request(task.url, headers=_request_headers(task))
     guard = _SpeedGuard.for_task(task)
-    with urlopen(req, timeout=60) as r:
+    opener = _urlopen_with_proxy()
+    with opener(req, timeout=60) as r:
         _apply_response_headers(task, r.headers)
         _ensure_disk_space(task)
         _check_cancel(task)
@@ -384,7 +414,11 @@ def _download_with_ranges(task: DownloadTask, progress_cb):
     headers["Range"] = "bytes=0-0"
     try:
         with requests.get(
-            task.url, headers=headers, stream=True, timeout=(10, 60)
+            task.url,
+            headers=headers,
+            stream=True,
+            timeout=(10, 60),
+            proxies=proxy.system_proxies() or None,
         ) as r:
             if r.status_code != 206:
                 raise RangeUnsupported()
@@ -440,7 +474,11 @@ def _download_with_ranges(task: DownloadTask, progress_cb):
             headers = _request_headers(task)
             headers["Range"] = f"bytes={start}-{end}"
             with requests.get(
-                task.url, headers=headers, stream=True, timeout=(10, 60)
+                task.url,
+                headers=headers,
+                stream=True,
+                timeout=(10, 60),
+                proxies=proxy.system_proxies() or None,
             ) as resp:
                 if resp.status_code != 206:
                     raise RuntimeError(f"分段下载失败：HTTP {resp.status_code}")

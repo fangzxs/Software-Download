@@ -16,6 +16,7 @@ DEFAULT_SETTINGS = {
     "notify_done": True,
     "open_after_done": False,
     "auto_fetch": True,
+    "use_system_proxy": True,
 }
 
 
@@ -58,6 +59,7 @@ def load(path) -> dict:
         "notify_done": bool(data.get("notify_done", True)),
         "open_after_done": bool(data.get("open_after_done", False)),
         "auto_fetch": bool(data.get("auto_fetch", True)),
+        "use_system_proxy": bool(data.get("use_system_proxy", True)),
     }
 
 

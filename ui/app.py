@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from core import fetch_cache, session, settings_store
+from core import fetch_cache, proxy, session, settings_store
 from core.constants import APP_NAME
 from core.script_loader import SCRIPTS_DIR, load_scripts
 from core.utils import (
@@ -71,6 +71,7 @@ class App(tk.Tk):
         local_app = os.environ.get("LOCALAPPDATA") or str(Path.home())
         self.log_file = Path(local_app) / "SoftwareDownloader" / "app.log"
         self.settings = self._load_settings()
+        proxy.set_enabled(self.settings.get("use_system_proxy", True))
         self.out_dir = self._sanitize_out_dir(self.settings["out_dir"])
         if self.out_dir != self.settings["out_dir"]:
             self.settings["out_dir"] = self.out_dir
@@ -198,6 +199,8 @@ class App(tk.Tk):
 
     def set_setting(self, key, value):
         self.settings[key] = value
+        if key == "use_system_proxy":
+            proxy.set_enabled(value)
         self._save_settings()
         # 刚打开“启动时自动获取”且还没获取过时，立即获取一次
         if (

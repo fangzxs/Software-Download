@@ -86,7 +86,7 @@ class SettingsPage(tk.Frame):
         combo = ttk.Combobox(
             row,
             textvariable=self.concurrency_var,
-            values=("1", "2", "3", "4"),
+            values=("1", "2", "3", "4", "5", "6", "7", "8"),
             state="readonly",
             width=10,
             font=f(9),
@@ -97,6 +97,7 @@ class SettingsPage(tk.Frame):
             "<<ComboboxSelected>>",
             lambda _e: self.app.set_concurrency(self.concurrency_var.get()),
         )
+        self._check(download, "使用系统代理（Windows 设置）", "use_system_proxy", True)
         self._check(download, "下载完成后提示", "notify_done", True)
         self._check(download, "完成后打开下载目录", "open_after_done", False)
 
