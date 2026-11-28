@@ -40,15 +40,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.ref_name }}"
+          $ver = $tag.TrimStart("v")
+          # GitHub 会把非 ASCII 资产名替换成 default.*，这里用 ASCII 别名上传
+          Copy-Item "release/软件下载器.zip" "release/SoftwareDownloader-$ver.zip" -Force
+          Copy-Item "release/软件下载器/软件下载器.exe" "release/SoftwareDownloader-$ver.exe" -Force
+
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --title $tag --generate-notes
           }
-          # 早期版本把中文文件名落成了 default.*，这里顺手清掉
           gh release delete-asset $tag default.zip -y *> $null
           gh release delete-asset $tag default.exe -y *> $null
-          gh release upload $tag "release/软件下载器.zip" "release/软件下载器/软件下载器.exe" --clobber
-          gh release view $tag --json assets --jq '.assets[].name'
+          gh release upload $tag "release/SoftwareDownloader-$ver.zip" "release/SoftwareDownloader-$ver.exe" --clobber
+          gh release view $tag --json assets --jq '.assets[] | "\(.name) \(.size)"'
 
       - name: 失败时保留日志
         if: failure()
