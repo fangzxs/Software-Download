@@ -49,6 +49,11 @@ def build_text(version: str) -> str:
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     target = Path(sys.argv[1]) if len(sys.argv) > 1 else BASE / "build" / "version_info.txt"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(build_text(APP_VERSION), encoding="utf-8-sig")

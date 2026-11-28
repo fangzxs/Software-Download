@@ -1,4 +1,5 @@
 ﻿$ErrorActionPreference = "Stop"
+$env:PYTHONIOENCODING = "utf-8"
 
 $root = $PSScriptRoot
 Set-Location $root
