@@ -82,6 +82,7 @@ class TaskCard(tk.Frame):
         self.task = task
         self._status = None
         self._hover = False
+        self._menu_open = False
         self._compact = False
         # Fixed-height row with absolutely placed cells: each column has the
         # exact same x/width in every row, so progress bars cannot drift.
@@ -184,6 +185,9 @@ class TaskCard(tk.Frame):
         self._paint("#F7F9FC")
 
     def _leave_row(self, _event=None):
+        # 菜单弹出/关闭期间指针会短暂离开行，此时不要重绘，否则整行闪一下
+        if self._menu_open:
+            return
         # 指针还在行内（子控件之间移动）时不重绘
         try:
             x, y = self.winfo_pointerxy()
@@ -245,6 +249,7 @@ class TaskCard(tk.Frame):
                 label="从下载页移除",
                 command=lambda: self.app.pages["download"].remove_task(idx, cleanup=True),
             )
+        self._menu_open = True
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -252,6 +257,28 @@ class TaskCard(tk.Frame):
                 menu.grab_release()
             except tk.TclError:
                 pass
+            self._menu_open = False
+            # 菜单关闭后按指针真实位置校准一次，避免残留高亮或来回重绘
+            self._sync_hover()
+
+    def _sync_hover(self):
+        """按指针位置把行恢复到正确的高亮状态，不产生多余重绘。"""
+        try:
+            x, y = self.winfo_pointerxy()
+            under = self.winfo_containing(x, y)
+        except tk.TclError:
+            under = None
+        inside = False
+        while under is not None:
+            if under is self:
+                inside = True
+                break
+            under = getattr(under, "master", None)
+        if inside and not self._hover:
+            self._enter_row()
+        elif not inside and self._hover:
+            self._hover = False
+            self._paint(WHITE)
 
     def _double_click(self, _event=None):
         if self.task.status == "done":
