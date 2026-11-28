@@ -1,6 +1,6 @@
 # 官网软件下载器
 
-Windows 桌面软件下载工具：内置 60 个官方下载脚本，按分类浏览、批量选择、
+Windows 桌面软件下载工具：内置 62 个官方下载脚本，按分类浏览、批量选择、
 多线程下载，支持断点续传、低速重连与退出后恢复。
 
 界面使用 Tkinter，下载核心与脚本均在本地运行，不上传任何数据。
@@ -59,7 +59,7 @@ release/               打包产物（不入库）
 单独运行：
 
 ```powershell
-.\.venv\Scripts\python.exe tools\check_scripts.py   # 60 个脚本能否取链
+.\.venv\Scripts\python.exe tools\check_scripts.py   # 62 个脚本能否取链
 .\.venv\Scripts\python.exe tools\test_resume.py     # 单流/分段续传回归
 .\.venv\Scripts\python.exe tools\test_core.py       # 设置/缓存/断点/会话
 .\.venv\Scripts\python.exe tools\test_layout.py     # 下载列表对齐与图标
