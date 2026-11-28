@@ -31,16 +31,24 @@ jobs:
           $ErrorActionPreference = "Continue"
           ./build.ps1 *>&1 | Tee-Object -FilePath build.log
           if ($LASTEXITCODE -ne 0) { Write-Host "build.ps1 退出码 $LASTEXITCODE"; exit 1 }
+          Get-ChildItem release -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize
 
       - name: 上传到 Release
         if: success()
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            release/软件下载器.zip
-            release/软件下载器/软件下载器.exe
-          generate_release_notes: true
-          fail_on_unmatched_files: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title $tag --generate-notes
+          }
+          # 早期版本把中文文件名落成了 default.*，这里顺手清掉
+          gh release delete-asset $tag default.zip -y *> $null
+          gh release delete-asset $tag default.exe -y *> $null
+          gh release upload $tag "release/软件下载器.zip" "release/软件下载器/软件下载器.exe" --clobber
+          gh release view $tag --json assets --jq '.assets[].name'
 
       - name: 失败时保留日志
         if: failure()
@@ -55,7 +63,6 @@ jobs:
           } else {
             "no build.log produced" | Set-Content ci/build.log -Encoding utf8
           }
-          Get-Content ci/build.log | Select-Object -Last 80 | Out-File -Append $env:GITHUB_STEP_SUMMARY
           git checkout -B ci-logs
           git add -f ci/build.log
           git commit -m "ci: 构建日志"
