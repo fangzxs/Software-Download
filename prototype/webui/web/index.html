@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>软件下载器</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">↓</div>
+      <div>
+        <div class="brand-name">软件下载器</div>
+        <div class="brand-sub">官网直链 · 断点续传</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav"></nav>
+
+    <div class="side-foot">
+      <button class="ghost" id="openDir">打开下载目录</button>
+      <div class="hint" id="outDir"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="search">
+        <span class="search-icon">⌕</span>
+        <input id="search" type="search" placeholder="搜索软件、分类…" autocomplete="off" />
+      </div>
+      <div class="topbar-actions">
+        <span class="selected" id="selected">已选 0 个</span>
+        <button class="primary" id="downloadBtn" disabled>下载选中</button>
+      </div>
+    </header>
+
+    <section class="grid-wrap">
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" hidden>没有匹配的软件</div>
+    </section>
+
+    <section class="tasks" id="tasks">
+      <div class="tasks-head">
+        <div class="tasks-title">下载任务 <span class="badge" id="taskBadge">0</span></div>
+        <div class="tasks-actions">
+          <button class="ghost small" id="clearDone">清除已完成</button>
+        </div>
+      </div>
+      <div class="task-list" id="taskList">
+        <div class="task-empty">暂无任务，勾选软件后点「下载选中」</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

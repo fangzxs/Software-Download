@@ -9,3 +9,4 @@ __pycache__/
 release/
 downloads/
 docs/*.tmp
+build-proto/
