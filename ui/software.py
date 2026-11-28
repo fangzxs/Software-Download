@@ -364,6 +364,7 @@ class SoftwarePage(tk.Frame):
         self.sections = []
         self.search_var = tk.StringVar()
         self.placeholder = "搜索软件..."
+        self._search_job = None
         self._build()
 
     def _build(self):
@@ -409,7 +410,8 @@ class SoftwarePage(tk.Frame):
         self.search_entry.insert(0, self.placeholder)
         self.search_entry.bind("<FocusIn>", self._focus_in)
         self.search_entry.bind("<FocusOut>", self._focus_out)
-        self.search_entry.bind("<KeyRelease>", lambda _e: self.filter_cards())
+        # 用变量监听而不是 KeyRelease：中文输入法、粘贴、删除按钮都能触发。
+        self.search_var.trace_add("write", self._on_search_change)
 
         actions = tk.Frame(self, bg=BG)
         actions.pack(fill="x", padx=28, pady=(12, 2))
@@ -522,9 +524,27 @@ class SoftwarePage(tk.Frame):
             self.search_var.set(self.placeholder)
             self.search_entry.configure(fg=SUBTLE)
 
+    def _on_search_change(self, *_args):
+        """任何输入方式都要触发过滤：中文输入法、粘贴不会发 KeyRelease。"""
+        if self._search_job is not None:
+            try:
+                self.after_cancel(self._search_job)
+            except tk.TclError:
+                pass
+        self._search_job = self.after(120, self._run_search)
+
+    def _run_search(self):
+        self._search_job = None
+        if not self.winfo_exists():
+            return
+        self.filter_cards()
+
     def _query(self):
-        value = self.search_var.get().strip().lower()
-        return "" if value == self.placeholder.lower() else value
+        raw = self.search_var.get()
+        # 极端情况（输入法把提示文字一起提交）也要能搜到东西。
+        if self.placeholder in raw:
+            raw = raw.replace(self.placeholder, "")
+        return raw.strip().lower()
 
     def filter_cards(self, _event=None):
         query = self._query()

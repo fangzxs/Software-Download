@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
@@ -95,6 +96,30 @@ def main():
         app.update()
     if not all(card.cells["status"].winfo_ismapped() for card in cards):
         raise AssertionError("恢复宽窗口后状态列未显示")
+
+    # 搜索：变量变化即触发（覆盖中文输入法/粘贴，不依赖 KeyRelease）
+    page = app.pages["software"]
+
+    def visible_names():
+        return {card.data["name"] for card in page.cards.values() if card.visible}
+
+    def search(text):
+        page.search_var.set(text)
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            app.update()
+            if page._search_job is None:
+                break
+            time.sleep(0.02)
+        app.update()
+        return visible_names()
+
+    if search("git") != {"Git"}:
+        raise AssertionError(f"英文搜索失败: {search('git')}")
+    if not any("图吧" in name for name in search("图吧")):
+        raise AssertionError("中文搜索失败")
+    if len(search("")) <= 1:
+        raise AssertionError("清空搜索后未恢复全部卡片")
 
     app._alive = False
     app.manager.shutdown(timeout=1)
