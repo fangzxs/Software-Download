@@ -15,13 +15,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-import webview  # noqa: E402
-from PIL import Image  # noqa: E402
+import webview
+from PIL import Image
 
-from core import settings_store  # noqa: E402
-from core.script_loader import load_scripts  # noqa: E402
-from download.downloader import DownloadTask  # noqa: E402
-from download.manager import DownloadManager  # noqa: E402
+from core import settings_store
+from core.script_loader import load_scripts
+from download.downloader import DownloadTask
+from download.manager import DownloadManager
+
 
 def _web_dir() -> Path:
     if getattr(sys, "frozen", False):
@@ -53,7 +54,9 @@ class Api:
         self.manager = DownloadManager(max_concurrent=3)
         self._lock = threading.Lock()
         self._icons: dict[str, str] = {}
-        settings = settings_store.load(Path.home() / ".software_downloader_settings.json")
+        settings = settings_store.load(
+            Path.home() / ".software_downloader_settings.json"
+        )
         self.out_dir = Path(settings["out_dir"])
         self.out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -98,7 +101,9 @@ class Api:
                 "paused",
             ):
                 continue
-            threading.Thread(target=self._fetch_and_submit, args=(idx,), daemon=True).start()
+            threading.Thread(
+                target=self._fetch_and_submit, args=(idx,), daemon=True
+            ).start()
             started += 1
         return started
 
@@ -107,7 +112,9 @@ class Api:
         try:
             info = app["module"].fetch() or {}
         except Exception as exc:  # noqa: BLE001 - 单个脚本失败不影响其它
-            task = DownloadTask(idx, {"url": "", "name": app["name"], "filename": ""}, self.out_dir)
+            task = DownloadTask(
+                idx, {"url": "", "name": app["name"], "filename": ""}, self.out_dir
+            )
             task.status = "failed"
             task.error = f"取链失败: {exc}"
             with self._lock:
@@ -126,7 +133,8 @@ class Api:
             tasks.append(
                 {
                     "id": idx,
-                    "name": task.name or (self.apps[idx]["name"] if idx < len(self.apps) else ""),
+                    "name": task.name
+                    or (self.apps[idx]["name"] if idx < len(self.apps) else ""),
                     "filename": task.filename,
                     "status": task.status,
                     "done": task.done_bytes,
@@ -137,7 +145,9 @@ class Api:
                     "error": task.error,
                 }
             )
-        active = sum(1 for t in tasks if t["status"] in ("waiting", "running", "paused"))
+        active = sum(
+            1 for t in tasks if t["status"] in ("waiting", "running", "paused")
+        )
         finished = sum(1 for t in tasks if t["status"] == "done")
         return {"tasks": tasks, "active": active, "finished": finished}
 
@@ -157,12 +167,12 @@ class Api:
         target = self.out_dir
         if task and task.dest and task.dest.exists():
             target = task.dest.parent
-        os.startfile(str(target))  # noqa: S606 - 原型里直接打开资源管理器
+        os.startfile(str(target))
 
     def open_out_dir(self):
         import os
 
-        os.startfile(str(self.out_dir))  # noqa: S606
+        os.startfile(str(self.out_dir))
 
     def shutdown(self):
         try:
