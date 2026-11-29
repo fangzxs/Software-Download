@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>v1 · 设置</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+:root {
+  --bg: #f5f6f8; --card: #ffffff; --line: #e6e9ef; --line-soft: #eff1f5;
+  --text: #14181f; --muted: #6c7688; --faint: #9aa3b2;
+  --accent: #2563eb; --accent-soft: #eaf1ff; --ok: #148a5b;
+}
+html, body { height: 100%; }
+body {
+  width: 1440px; height: 900px; overflow: hidden; background: var(--bg); color: var(--text);
+  font: 14px/1.55 "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  display: flex; flex-direction: column;
+}
+
+/* ---------- 顶部导航 ---------- */
+.appbar {
+  height: 60px; flex: none; display: flex; align-items: center; gap: 28px;
+  padding: 0 28px; background: var(--card); border-bottom: 1px solid var(--line);
+}
+.logo {
+  width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--accent); color: #fff; font-weight: 700; font-size: 16px;
+}
+.app-title { font-size: 15px; font-weight: 600; letter-spacing: .2px; margin-right: 8px; }
+.nav { display: flex; gap: 4px; height: 100%; }
+.nav a {
+  position: relative; display: flex; align-items: center; gap: 7px;
+  padding: 0 16px; color: var(--muted); text-decoration: none; font-size: 14px; height: 100%;
+}
+.nav a.active { color: var(--accent); font-weight: 600; }
+.nav a.active::after {
+  content: ""; position: absolute; left: 14px; right: 14px; bottom: -1px;
+  height: 2px; border-radius: 2px; background: var(--accent);
+}
+.nav .pill {
+  font-size: 11px; color: #fff; background: var(--accent); border-radius: 20px; padding: 0 6px; line-height: 16px;
+}
+.spacer { flex: 1; }
+.mini-search {
+  width: 240px; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: #f3f5f9; border: 1px solid var(--line); border-radius: 9px; color: var(--faint); font-size: 13px;
+}
+.avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg,#b7c8ea,#8ea6d8); }
+
+/* ---------- 页面容器 ---------- */
+.page { flex: 1; min-height: 0; display: none; }
+.page.on { display: flex; }
+
+/* ---------- 软件页 ---------- */
+.sidebar {
+  width: 224px; flex: none; background: var(--card); border-right: 1px solid var(--line);
+  padding: 16px 12px; display: flex; flex-direction: column; gap: 2px;
+}
+.sidebar .cap { font-size: 11px; color: var(--faint); padding: 6px 12px 8px; letter-spacing: .5px; }
+.sidebar a {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 9px 12px; border-radius: 8px; color: #46506a; text-decoration: none; font-size: 13px;
+}
+.sidebar a:hover { background: #f4f6fa; }
+.sidebar a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sidebar em { font-style: normal; font-size: 11px; color: var(--faint); }
+
+.listpane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.listhead {
+  height: 52px; flex: none; display: flex; align-items: center; gap: 14px;
+  padding: 0 20px; border-bottom: 1px solid var(--line-soft);
+}
+.listhead h2 { font-size: 15px; font-weight: 600; }
+.listhead span { font-size: 12px; color: var(--faint); }
+.listhead .right { margin-left: auto; display: flex; gap: 8px; }
+.btn {
+  border: 1px solid var(--line); background: #fff; color: #2b3346; border-radius: 8px;
+  padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.rows { flex: 1; overflow: hidden; padding: 6px 12px; }
+.row {
+  display: grid; grid-template-columns: 38px 1fr 88px 84px 20px;
+  align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px;
+}
+.row:hover { background: #f5f7fb; }
+.row.on { background: var(--accent-soft); }
+.ic {
+  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  color: #fff; font-weight: 700; font-size: 14px;
+}
+.nm { font-size: 13.5px; font-weight: 600; }
+.sub { font-size: 11.5px; color: var(--faint); }
+.tag { font-size: 12px; color: var(--muted); }
+.ver { font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.check { color: var(--accent); font-size: 13px; }
+
+/* ---------- 详情面板 ---------- */
+.detail {
+  width: 392px; flex: none; background: var(--card); border-left: 1px solid var(--line);
+  padding: 22px 22px 18px; display: flex; flex-direction: column;
+}
+.dhead { display: flex; gap: 14px; align-items: center; }
+.big-ic {
+  width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center;
+  background: #4285f4; color: #fff; font-size: 22px; font-weight: 700; flex: none;
+}
+.dhead h3 { font-size: 17px; font-weight: 700; }
+.dhead p { font-size: 12px; color: var(--faint); margin-top: 2px; }
+.dbadge {
+  display: inline-block; margin-left: 8px; font-size: 11px; color: var(--ok);
+  background: #e8f7f0; border-radius: 20px; padding: 1px 8px; vertical-align: 2px;
+}
+.meta { margin-top: 20px; border-top: 1px solid var(--line-soft); }
+.meta div {
+  display: flex; justify-content: space-between; gap: 16px;
+  padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px;
+}
+.meta dt { color: var(--faint); font-size: 12.5px; }
+.meta dd { color: #2b3346; text-align: right; word-break: break-all; }
+.url { font-family: Consolas, monospace; font-size: 11.5px; color: #4a5568; }
+.actions { margin-top: 20px; display: flex; gap: 10px; }
+.actions .btn { flex: 1; text-align: center; padding: 10px 0; }
+.note { margin-top: auto; font-size: 11.5px; color: var(--faint); line-height: 1.7; }
+
+/* ---------- 下载页 ---------- */
+.dl { flex: 1; padding: 22px 26px; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.stat {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+}
+.stat .k { font-size: 12px; color: var(--faint); }
+.stat .v { font-size: 22px; font-weight: 700; margin-top: 4px; letter-spacing: -.3px; }
+.stat .u { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+.dl-panel {
+  flex: 1; min-height: 0; background: var(--card); border: 1px solid var(--line);
+  border-radius: 12px; display: flex; flex-direction: column;
+}
+.dl-bar {
+  height: 48px; flex: none; display: flex; align-items: center; gap: 10px;
+  padding: 0 16px; border-bottom: 1px solid var(--line-soft);
+}
+.dl-bar b { font-size: 14px; margin-right: 6px; }
+.dl-bar .right { margin-left: auto; display: flex; gap: 8px; }
+dl { display: contents; }
+.task {
+  display: grid; grid-template-columns: 1fr 240px 150px 130px;
+  align-items: center; gap: 20px; padding: 14px 18px; border-bottom: 1px solid var(--line-soft);
+}
+.task .nm { font-size: 13.5px; }
+.task .fl { font-size: 11.5px; color: var(--faint); margin-top: 1px; }
+.track { height: 6px; border-radius: 99px; background: #eef1f6; overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.track.done i { background: #17a06a; }
+.track.wait i { background: #c4ccd9; }
+.meta2 { font-size: 12px; color: var(--muted); text-align: right; }
+.meta2 b { color: var(--text); }
+.ops { display: flex; gap: 6px; justify-content: flex-end; }
+.ops span {
+  width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px;
+  border: 1px solid var(--line); color: var(--muted); font-size: 11px; background: #fff;
+}
+
+/* ---------- 设置页 ---------- */
+.set { flex: 1; padding: 24px 26px; display: flex; gap: 18px; min-height: 0; }
+.col { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+}
+.card h3 { font-size: 13.5px; font-weight: 600; margin-bottom: 4px; }
+.card .hint { font-size: 12px; color: var(--faint); margin-bottom: 14px; }
+.field { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid var(--line-soft); }
+.field:first-of-type { border-top: 0; }
+.field .label { width: 132px; flex: none; font-size: 13px; color: #3b4557; }
+.field .label small { display: block; color: var(--faint); font-size: 11px; }
+.input {
+  flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px;
+  font: inherit; font-size: 12.5px; color: #4a5568; background: #fafbfd;
+}
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg span { padding: 7px 14px; font-size: 12.5px; color: var(--muted); background: #fff; }
+.seg span.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.switch {
+  width: 40px; height: 22px; border-radius: 99px; background: #d7dde8; position: relative; flex: none;
+}
+.switch.on { background: var(--accent); }
+.switch i {
+  position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(16,24,40,.2);
+}
+.switch.on i { left: 20px; }
+.about { display: flex; gap: 12px; align-items: center; }
+.about .big-ic { background: var(--accent); width: 44px; height: 44px; border-radius: 11px; font-size: 17px; }
+.about b { font-size: 13.5px; }
+.about p { font-size: 12px; color: var(--faint); }
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div class="logo">↓</div>
+  <div class="app-title">软件下载器</div>
+  <nav class="nav">
+    <a href="v1-software.html">软件</a>
+    <a href="v1-download.html">下载 <span class="pill">2</span></a>
+    <a href="v1-settings.html" class="active">设置</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="mini-search">⌕ 搜索软件、分类…</div>
+  <div class="avatar"></div>
+</header>
+<section class="page on">
+  <div class="set">
+    <div class="col">
+      <div class="card">
+        <h3>下载</h3>
+        <div class="hint">保存位置、并发数量与断点策略</div>
+        <div class="field">
+          <div class="label">保存目录<small>下载完成的文件存放位置</small></div>
+          <div class="input">C:\Users\root\Downloads\SoftwareDownloader</div>
+          <button class="btn">浏览…</button>
+        </div>
+        <div class="field">
+          <div class="label">同时下载<small>并发任务数，1–8</small></div>
+          <div class="seg"><span>1</span><span>2</span><span class="on">3</span><span>4</span><span>6</span><span>8</span></div>
+        </div>
+        <div class="field">
+          <div class="label">断点续传<small>每 2MB 或 2 秒记录一次</small></div>
+          <div class="switch on"><i></i></div>
+          <span style="font-size:12px;color:#9aa3b2">关闭后中断将从 0 重新开始</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>网络</h3>
+        <div class="hint">代理与超时</div>
+        <div class="field">
+          <div class="label">使用系统代理<small>读取 Windows 代理设置</small></div>
+          <div class="switch on"><i></i></div>
+          <span style="font-size:12px;color:#9aa3b2">当前：http://127.0.0.1:7890</span>
+        </div>
+        <div class="field">
+          <div class="label">失败重试<small>单个任务最多尝试次数</small></div>
+          <div class="seg"><span>1</span><span class="on">3</span><span>5</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h3>行为</h3>
+        <div class="hint">下载完成后的动作</div>
+        <div class="field"><div class="label">完成提示<small>窗口右下角弹窗</small></div><div class="switch on"><i></i></div></div>
+        <div class="field"><div class="label">完成后打开目录</div><div class="switch"><i></i></div></div>
+        <div class="field"><div class="label">启动时恢复未完成任务</div><div class="switch on"><i></i></div></div>
+        <div class="field"><div class="label">自动获取最新版本</div><div class="switch on"><i></i></div></div>
+      </div>
+
+      <div class="card">
+        <h3>外观</h3>
+        <div class="hint">试试深色模式</div>
+        <div class="field">
+          <div class="label">主题</div>
+          <div class="seg"><span class="on">浅色</span><span>深色</span><span>跟随系统</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="about">
+          <div class="big-ic">↓</div>
+          <div><b>软件下载器 1.1.0</b><p>62 个官方脚本 · Python + PyWebView</p></div>
+          <button class="btn" style="margin-left:auto">检查更新</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

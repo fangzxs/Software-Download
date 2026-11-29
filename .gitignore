@@ -10,3 +10,6 @@ release/
 downloads/
 docs/*.tmp
 build-proto/
+build-web/
+dist-web/
+release-web/

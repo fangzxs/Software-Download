@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>软件下载器</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="appbar">
+  <div class="logo">↓</div>
+  <div class="app-title">软件下载器</div>
+  <nav class="nav">
+    <a href="#software" data-view="software" class="active">软件</a>
+    <a href="#download" data-view="download">下载 <span class="pill" id="navCount" hidden>0</span></a>
+    <a href="#settings" data-view="settings">设置</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="mini-search" id="searchBox">
+    <span class="ico">⌕</span>
+    <input id="search" type="search" placeholder="搜索软件、分类…" autocomplete="off" />
+  </div>
+</header>
+
+<!-- ================= 软件 ================= -->
+<section class="view on" id="view-software">
+  <aside class="sidebar">
+    <div class="cap">分类</div>
+    <div id="categories"></div>
+  </aside>
+
+  <div class="listpane">
+    <div class="listhead">
+      <h2 id="listTitle">全部软件</h2><span id="listCount">0 个脚本</span>
+      <div class="right">
+        <button class="btn" id="refreshAll">刷新版本</button>
+        <button class="btn primary" id="downloadPicked" disabled>下载选中</button>
+      </div>
+    </div>
+    <div class="rows" id="rows"></div>
+  </div>
+
+  <aside class="detail" id="detail">
+    <div class="dempty">
+      <div class="dempty-ic">↓</div>
+      <p>从左侧选择一个软件<br />查看版本、文件名与下载地址</p>
+    </div>
+  </aside>
+</section>
+
+<!-- ================= 下载 ================= -->
+<section class="view" id="view-download">
+  <div class="dl">
+    <div class="stats">
+      <div class="stat"><div class="k">进行中</div><div class="v" id="statRunning">0 <span>个任务</span></div></div>
+      <div class="stat"><div class="k">总速度</div><div class="v" id="statSpeed">0 <span>MB/s</span></div></div>
+      <div class="stat"><div class="k">已完成</div><div class="v" id="statDone">0 <span>个文件</span></div></div>
+      <div class="stat"><div class="k">排队中</div><div class="v" id="statWaiting">0 <span>个任务</span></div></div>
+    </div>
+
+    <div class="dl-panel">
+      <div class="dl-bar">
+        <b>下载任务</b>
+        <span class="hint" id="dlHint"></span>
+        <div class="right">
+          <button class="btn" id="pauseAll">全部暂停</button>
+          <button class="btn" id="resumeAll">全部继续</button>
+          <button class="btn" id="clearDone">清除已完成</button>
+          <button class="btn primary" id="openDir">打开下载目录</button>
+        </div>
+      </div>
+      <div class="tasklist" id="tasklist">
+        <div class="empty">暂无任务，去「软件」页勾选后开始下载</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 设置 ================= -->
+<section class="view" id="view-settings">
+  <div class="set">
+    <div class="col">
+      <div class="card">
+        <h3>下载</h3>
+        <div class="hint">保存位置、并发数量与断点策略</div>
+        <div class="field">
+          <div class="label">保存目录<small>下载完成的文件存放位置</small></div>
+          <div class="input" id="outDirText">—</div>
+          <button class="btn" id="pickDir">浏览…</button>
+        </div>
+        <div class="field">
+          <div class="label">同时下载<small>并发任务数，1–8</small></div>
+          <div class="seg" id="segConcurrent"></div>
+        </div>
+        <div class="field">
+          <div class="label">断点续传<small>每 2MB 或 2 秒记录一次</small></div>
+          <div class="switch on" data-key="resume_note"><i></i></div>
+          <span class="note">关闭程序会保留 .part，下次启动继续</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>网络</h3>
+        <div class="hint">代理与重试</div>
+        <div class="field">
+          <div class="label">使用系统代理<small>读取 Windows 代理设置</small></div>
+          <div class="switch" data-key="use_system_proxy"><i></i></div>
+          <span class="note" id="proxyNote"></span>
+        </div>
+        <div class="field">
+          <div class="label">脚本目录<small>支持外置 scripts 覆盖内置</small></div>
+          <div class="input" id="scriptsSource">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h3>行为</h3>
+        <div class="hint">下载完成后的动作</div>
+        <div class="field"><div class="label">完成提示</div><div class="switch" data-key="notify_done"><i></i></div></div>
+        <div class="field"><div class="label">完成后打开目录</div><div class="switch" data-key="open_after_done"><i></i></div></div>
+        <div class="field"><div class="label">启动时恢复未完成任务</div><div class="switch on" data-key="restore_note"><i></i></div></div>
+        <div class="field"><div class="label">自动获取最新版本</div><div class="switch" data-key="auto_fetch"><i></i></div></div>
+      </div>
+
+      <div class="card">
+        <h3>外观</h3>
+        <div class="hint">当前为浅色主题</div>
+        <div class="field">
+          <div class="label">主题</div>
+          <div class="seg"><span class="on">浅色</span><span class="disabled">深色</span><span class="disabled">跟随系统</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="about">
+          <div class="big-ic">↓</div>
+          <div><b id="aboutVersion">软件下载器</b><p id="aboutSub">—</p></div>
+          <button class="btn" id="openScripts">脚本目录</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

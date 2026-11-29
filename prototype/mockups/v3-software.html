@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>v3 · 软件</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+:root {
+  --bg: #eff2f6; --card: #fff; --line: #dde3ec; --line-soft: #edf1f6;
+  --text: #131a26; --muted: #5c6779; --faint: #9099a8;
+  --accent: #0b63c5; --accent-soft: #e8f1fd; --ok: #0f7f52;
+}
+html, body { height: 100%; }
+body {
+  width: 1440px; height: 900px; overflow: hidden; background: var(--bg); color: var(--text);
+  font: 13px/1.5 "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  display: flex; flex-direction: column;
+}
+
+/* ---------- 顶部：紧凑导航 ---------- */
+.appbar {
+  height: 46px; flex: none; display: flex; align-items: center; gap: 18px; padding: 0 16px;
+  background: var(--card); border-bottom: 1px solid var(--line);
+}
+.logo { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 700; font-size: 12px; }
+.app-title { font-size: 13px; font-weight: 600; }
+.nav { display: flex; gap: 2px; margin-left: 6px; }
+.nav a {
+  padding: 5px 13px; border-radius: 6px; text-decoration: none; font-size: 12.5px; color: var(--muted);
+  display: flex; align-items: center; gap: 6px;
+}
+.nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav .pill { font-size: 10px; color: #fff; background: var(--accent); border-radius: 20px; padding: 0 5px; line-height: 14px; }
+.spacer { flex: 1; }
+.mini-search { width: 220px; padding: 5px 10px; background: #f4f6fa; border: 1px solid var(--line); border-radius: 6px; color: var(--faint); font-size: 12px; }
+
+.page { flex: 1; min-height: 0; display: none; }
+.page.on { display: flex; }
+
+/* ---------- 软件页 ---------- */
+.sidebar {
+  width: 196px; flex: none; background: var(--card); border-right: 1px solid var(--line);
+  padding: 10px 8px; display: flex; flex-direction: column; gap: 1px;
+}
+.sidebar .cap { font-size: 10.5px; color: var(--faint); padding: 6px 10px; letter-spacing: .5px; }
+.sidebar a { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 5px; color: #3a4557; text-decoration: none; font-size: 12.5px; }
+.sidebar a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sidebar em { font-style: normal; font-size: 10.5px; color: var(--faint); }
+
+.listpane { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--card); }
+.listhead { height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.listhead h2 { font-size: 13.5px; font-weight: 600; }
+.listhead span { font-size: 11.5px; color: var(--faint); }
+.listhead .right { margin-left: auto; display: flex; gap: 6px; }
+.btn { border: 1px solid var(--line); background: #fff; color: #2a3444; border-radius: 5px; padding: 5px 11px; font: inherit; font-size: 12px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+thead th {
+  height: 30px; background: #f5f7fa; border-bottom: 1px solid var(--line);
+  text-align: left; font-weight: 600; color: var(--muted); font-size: 11.5px; padding: 0 12px;
+}
+tbody td { height: 38px; padding: 0 12px; border-bottom: 1px solid var(--line-soft); }
+tbody tr.on { background: var(--accent-soft); }
+.name { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+.ic { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; color: #fff; font-size: 10.5px; font-weight: 700; flex: none; }
+.mono { font-family: Consolas, monospace; font-size: 11.5px; color: var(--muted); }
+.ver { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* ---------- 详情：属性表 ---------- */
+.detail {
+  width: 356px; flex: none; background: var(--card); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column;
+}
+.dhead { padding: 14px; display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); }
+.big-ic { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: #4285f4; color: #fff; font-size: 18px; font-weight: 700; flex: none; }
+.dhead h3 { font-size: 14px; font-weight: 700; }
+.dhead p { font-size: 11.5px; color: var(--faint); }
+.props { padding: 10px 14px; }
+.props .row { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px dotted var(--line-soft); font-size: 12px; }
+.props .k { width: 68px; flex: none; color: var(--faint); }
+.props .v { color: #2f3a4c; word-break: break-all; }
+.props .v.code { font-family: Consolas, monospace; font-size: 11.5px; }
+.dactions { padding: 12px 14px; display: flex; gap: 8px; border-top: 1px solid var(--line); margin-top: auto; }
+.dactions .btn { flex: 1; padding: 7px 0; text-align: center; }
+
+/* ---------- 下载页 ---------- */
+.dl { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--card); }
+.dl-head {
+  height: 46px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.dl-head b { font-size: 13.5px; }
+.dl-head .sep { width: 1px; height: 16px; background: var(--line); }
+.dl-head .right { margin-left: auto; display: flex; gap: 6px; }
+.sum { display: flex; gap: 0; border-bottom: 1px solid var(--line); }
+.sum div { flex: 1; padding: 10px 16px; border-right: 1px solid var(--line-soft); }
+.sum .k { font-size: 11px; color: var(--faint); }
+.sum .v { font-size: 16px; font-weight: 700; margin-top: 1px; }
+.sum .v span { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+thead.dl-th th { background: #f5f7fa; }
+.bar { width: 92px; height: 5px; background: #e8edf4; border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.bar.done i { background: var(--ok); }
+.state.run { color: var(--accent); }
+.state.ok { color: var(--ok); }
+.statusbar {
+  margin-top: auto; height: 26px; border-top: 1px solid var(--line); background: #f7f9fc;
+  display: flex; align-items: center; gap: 16px; padding: 0 14px; font-size: 11px; color: var(--muted);
+}
+.statusbar .right { margin-left: auto; display: flex; gap: 16px; }
+
+/* ---------- 设置页：列表式 ---------- */
+.set { flex: 1; display: flex; min-height: 0; background: var(--card); }
+.setnav {
+  width: 196px; flex: none; border-right: 1px solid var(--line); padding: 10px 8px; background: #fbfcfe;
+}
+.setnav a { display: block; padding: 7px 10px; border-radius: 5px; color: #3a4557; text-decoration: none; font-size: 12.5px; }
+.setnav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.setbody { flex: 1; padding: 16px 22px; overflow: hidden; }
+.setbody h2 { font-size: 14px; margin-bottom: 4px; }
+.setbody .desc { font-size: 11.5px; color: var(--faint); margin-bottom: 12px; }
+.item { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line-soft); }
+.item .label { width: 150px; flex: none; font-size: 12.5px; }
+.item .label small { display: block; color: var(--faint); font-size: 11px; }
+.input { flex: 1; border: 1px solid var(--line); border-radius: 5px; padding: 6px 9px; font: inherit; font-size: 12px; color: #46536a; background: #fbfcfe; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.seg span { padding: 5px 12px; font-size: 12px; color: var(--muted); background: #fff; }
+.seg span.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.switch { width: 34px; height: 19px; border-radius: 99px; background: #d6dee9; position: relative; flex: none; }
+.switch.on { background: var(--accent); }
+.switch i { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; }
+.switch.on i { left: 17px; }
+.note { font-size: 11px; color: var(--faint); }
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div class="logo">↓</div>
+  <div class="app-title">软件下载器</div>
+  <nav class="nav">
+    <a href="v3-software.html" class="active">软件</a>
+    <a href="v3-download.html">下载 <span class="pill">2</span></a>
+    <a href="v3-settings.html">设置</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="mini-search">⌕ 搜索</div>
+</header>
+<section class="page on">
+  <aside class="sidebar">
+    <div class="cap">分类</div>
+    <a href="#" class="on">全部软件 <em>62</em></a>
+    <a href="#">下载工具 <em>5</em></a>
+    <a href="#">办公协作 <em>6</em></a>
+    <a href="#">压缩解压 <em>3</em></a>
+    <a href="#">图形图像 <em>2</em></a>
+    <a href="#">浏览器 <em>3</em></a>
+    <a href="#">游戏娱乐 <em>8</em></a>
+    <a href="#">系统工具 <em>11</em></a>
+    <a href="#">编程开发 <em>10</em></a>
+    <a href="#">远程控制 <em>2</em></a>
+    <a href="#">通讯社交 <em>4</em></a>
+    <a href="#">音乐视频 <em>8</em></a>
+  </aside>
+
+  <div class="listpane">
+    <div class="listhead">
+      <h2>全部软件</h2><span>62 项</span>
+      <div class="right"><button class="btn">刷新版本</button><button class="btn">全选</button></div>
+    </div>
+    <table>
+      <thead><tr><th style="width:42%">名称</th><th style="width:20%">分类</th><th style="width:23%">文件名</th><th style="width:15%">版本</th></tr></thead>
+      <tbody>
+        <tr class="on"><td><div class="name"><span class="ic" style="background:#4285f4">C</span>Google Chrome</div></td><td>浏览器</td><td class="mono">ChromeStandaloneSetup64.exe</td><td class="ver">141.0.7390</td></tr>
+        <tr><td><div class="name"><span class="ic" style="background:#e2483d">W</span>WPS Office</div></td><td>办公协作</td><td class="mono">wps_office_setup.exe</td><td class="ver">12.1.0</td></tr>
+        <tr><td><div class="name"><span class="ic" style="background:#22c55e">语</span>语雀</div></td><td>办公协作</td><td class="mono">Yuque-4.2.1.1333.exe</td><td class="ver">4.2.1</td></tr>
+        <tr><td><div class="name"><span class="ic" style="background:#7c3aed">VS</span>Visual Studio 2026</div></td><td>编程开发</td><td class="mono">VisualStudioSetup.exe</td><td class="ver">18.12.1</td></tr>
+        <tr><td><div class="name"><span class="ic" style="background:#0ea5e9">7</span>7-Zip</div></td><td>压缩解压</td><td class="mono">7z2606-x64.exe</td><td class="ver">26.06</td></tr>
+        <tr><td><div class="name"><span class="ic" style="background:#1b2838">S</span>Steam</div></td><td>游戏娱乐</td><td class="mono">SteamSetup.exe</td><td class="ver">latest</td></tr>
+        <tr><td><div class="name"><span class="ic" style="background:#1677ff">钉</span>钉钉</div></td><td>办公协作</td><td class="mono">DingTalkSetup.exe</td><td class="ver">latest</td></tr>
+        <tr><td><div class="name"><span class="ic" style="background:#f1502f">G</span>Git for Windows</div></td><td>编程开发</td><td class="mono">Git-2.47.1-64-bit.exe</td><td class="ver">2.47.1</td></tr>
+        <tr><td><div class="name"><span class="ic" style="background:#1d63ed">D</span>Docker Desktop</div></td><td>编程开发</td><td class="mono">DockerDesktopInstaller.exe</td><td class="ver">latest</td></tr>
+        <tr><td><div class="name"><span class="ic" style="background:#31c27c">Q</span>QQ音乐</div></td><td>音乐视频</td><td class="mono">QQMusic_Setup_2282.exe</td><td class="ver">2282</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="detail">
+    <div class="dhead">
+      <div class="big-ic">C</div>
+      <div><h3>Google Chrome</h3><p>浏览器 · 官方离线安装包</p></div>
+    </div>
+    <div class="props">
+      <div class="row"><div class="k">版本</div><div class="v">141.0.7390.55</div></div>
+      <div class="row"><div class="k">大小</div><div class="v">112.4 MB</div></div>
+      <div class="row"><div class="k">分类</div><div class="v">浏览器</div></div>
+      <div class="row"><div class="k">文件名</div><div class="v code">ChromeStandaloneSetup64.exe</div></div>
+      <div class="row"><div class="k">下载地址</div><div class="v code">dl.google.com/chrome/install/standalone/…</div></div>
+      <div class="row"><div class="k">脚本</div><div class="v code">scripts/浏览器/Chrome</div></div>
+      <div class="row"><div class="k">续传</div><div class="v">支持 · Range 206</div></div>
+    </div>
+    <div class="dactions">
+      <button class="btn primary">下载</button>
+      <button class="btn">复制链接</button>
+      <button class="btn">目录</button>
+    </div>
+  </aside>
+</section>
+</body>
+</html>

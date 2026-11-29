@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>v3 · 下载</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+:root {
+  --bg: #eff2f6; --card: #fff; --line: #dde3ec; --line-soft: #edf1f6;
+  --text: #131a26; --muted: #5c6779; --faint: #9099a8;
+  --accent: #0b63c5; --accent-soft: #e8f1fd; --ok: #0f7f52;
+}
+html, body { height: 100%; }
+body {
+  width: 1440px; height: 900px; overflow: hidden; background: var(--bg); color: var(--text);
+  font: 13px/1.5 "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  display: flex; flex-direction: column;
+}
+
+/* ---------- 顶部：紧凑导航 ---------- */
+.appbar {
+  height: 46px; flex: none; display: flex; align-items: center; gap: 18px; padding: 0 16px;
+  background: var(--card); border-bottom: 1px solid var(--line);
+}
+.logo { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 700; font-size: 12px; }
+.app-title { font-size: 13px; font-weight: 600; }
+.nav { display: flex; gap: 2px; margin-left: 6px; }
+.nav a {
+  padding: 5px 13px; border-radius: 6px; text-decoration: none; font-size: 12.5px; color: var(--muted);
+  display: flex; align-items: center; gap: 6px;
+}
+.nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav .pill { font-size: 10px; color: #fff; background: var(--accent); border-radius: 20px; padding: 0 5px; line-height: 14px; }
+.spacer { flex: 1; }
+.mini-search { width: 220px; padding: 5px 10px; background: #f4f6fa; border: 1px solid var(--line); border-radius: 6px; color: var(--faint); font-size: 12px; }
+
+.page { flex: 1; min-height: 0; display: none; }
+.page.on { display: flex; }
+
+/* ---------- 软件页 ---------- */
+.sidebar {
+  width: 196px; flex: none; background: var(--card); border-right: 1px solid var(--line);
+  padding: 10px 8px; display: flex; flex-direction: column; gap: 1px;
+}
+.sidebar .cap { font-size: 10.5px; color: var(--faint); padding: 6px 10px; letter-spacing: .5px; }
+.sidebar a { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 5px; color: #3a4557; text-decoration: none; font-size: 12.5px; }
+.sidebar a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sidebar em { font-style: normal; font-size: 10.5px; color: var(--faint); }
+
+.listpane { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--card); }
+.listhead { height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.listhead h2 { font-size: 13.5px; font-weight: 600; }
+.listhead span { font-size: 11.5px; color: var(--faint); }
+.listhead .right { margin-left: auto; display: flex; gap: 6px; }
+.btn { border: 1px solid var(--line); background: #fff; color: #2a3444; border-radius: 5px; padding: 5px 11px; font: inherit; font-size: 12px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+thead th {
+  height: 30px; background: #f5f7fa; border-bottom: 1px solid var(--line);
+  text-align: left; font-weight: 600; color: var(--muted); font-size: 11.5px; padding: 0 12px;
+}
+tbody td { height: 38px; padding: 0 12px; border-bottom: 1px solid var(--line-soft); }
+tbody tr.on { background: var(--accent-soft); }
+.name { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+.ic { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; color: #fff; font-size: 10.5px; font-weight: 700; flex: none; }
+.mono { font-family: Consolas, monospace; font-size: 11.5px; color: var(--muted); }
+.ver { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* ---------- 详情：属性表 ---------- */
+.detail {
+  width: 356px; flex: none; background: var(--card); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column;
+}
+.dhead { padding: 14px; display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); }
+.big-ic { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: #4285f4; color: #fff; font-size: 18px; font-weight: 700; flex: none; }
+.dhead h3 { font-size: 14px; font-weight: 700; }
+.dhead p { font-size: 11.5px; color: var(--faint); }
+.props { padding: 10px 14px; }
+.props .row { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px dotted var(--line-soft); font-size: 12px; }
+.props .k { width: 68px; flex: none; color: var(--faint); }
+.props .v { color: #2f3a4c; word-break: break-all; }
+.props .v.code { font-family: Consolas, monospace; font-size: 11.5px; }
+.dactions { padding: 12px 14px; display: flex; gap: 8px; border-top: 1px solid var(--line); margin-top: auto; }
+.dactions .btn { flex: 1; padding: 7px 0; text-align: center; }
+
+/* ---------- 下载页 ---------- */
+.dl { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--card); }
+.dl-head {
+  height: 46px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.dl-head b { font-size: 13.5px; }
+.dl-head .sep { width: 1px; height: 16px; background: var(--line); }
+.dl-head .right { margin-left: auto; display: flex; gap: 6px; }
+.sum { display: flex; gap: 0; border-bottom: 1px solid var(--line); }
+.sum div { flex: 1; padding: 10px 16px; border-right: 1px solid var(--line-soft); }
+.sum .k { font-size: 11px; color: var(--faint); }
+.sum .v { font-size: 16px; font-weight: 700; margin-top: 1px; }
+.sum .v span { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+thead.dl-th th { background: #f5f7fa; }
+.bar { width: 92px; height: 5px; background: #e8edf4; border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.bar.done i { background: var(--ok); }
+.state.run { color: var(--accent); }
+.state.ok { color: var(--ok); }
+.statusbar {
+  margin-top: auto; height: 26px; border-top: 1px solid var(--line); background: #f7f9fc;
+  display: flex; align-items: center; gap: 16px; padding: 0 14px; font-size: 11px; color: var(--muted);
+}
+.statusbar .right { margin-left: auto; display: flex; gap: 16px; }
+
+/* ---------- 设置页：列表式 ---------- */
+.set { flex: 1; display: flex; min-height: 0; background: var(--card); }
+.setnav {
+  width: 196px; flex: none; border-right: 1px solid var(--line); padding: 10px 8px; background: #fbfcfe;
+}
+.setnav a { display: block; padding: 7px 10px; border-radius: 5px; color: #3a4557; text-decoration: none; font-size: 12.5px; }
+.setnav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.setbody { flex: 1; padding: 16px 22px; overflow: hidden; }
+.setbody h2 { font-size: 14px; margin-bottom: 4px; }
+.setbody .desc { font-size: 11.5px; color: var(--faint); margin-bottom: 12px; }
+.item { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line-soft); }
+.item .label { width: 150px; flex: none; font-size: 12.5px; }
+.item .label small { display: block; color: var(--faint); font-size: 11px; }
+.input { flex: 1; border: 1px solid var(--line); border-radius: 5px; padding: 6px 9px; font: inherit; font-size: 12px; color: #46536a; background: #fbfcfe; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.seg span { padding: 5px 12px; font-size: 12px; color: var(--muted); background: #fff; }
+.seg span.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.switch { width: 34px; height: 19px; border-radius: 99px; background: #d6dee9; position: relative; flex: none; }
+.switch.on { background: var(--accent); }
+.switch i { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; }
+.switch.on i { left: 17px; }
+.note { font-size: 11px; color: var(--faint); }
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div class="logo">↓</div>
+  <div class="app-title">软件下载器</div>
+  <nav class="nav">
+    <a href="v3-software.html">软件</a>
+    <a href="v3-download.html" class="active">下载 <span class="pill">2</span></a>
+    <a href="v3-settings.html">设置</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="mini-search">⌕ 搜索</div>
+</header>
+<section class="page on">
+  <div class="dl">
+    <div class="dl-head">
+      <b>下载</b><span class="sep"></span>
+      <span style="font-size:11.5px;color:#9099a8">并发 3 · 系统代理 127.0.0.1:7890</span>
+      <div class="right"><button class="btn">全部暂停</button><button class="btn">清除已完成</button><button class="btn primary">打开目录</button></div>
+    </div>
+    <div class="sum">
+      <div><div class="k">进行中</div><div class="v">2 <span>个</span></div></div>
+      <div><div class="k">总速度</div><div class="v">6.4 <span>MB/s</span></div></div>
+      <div><div class="k">已完成</div><div class="v">1 <span>个</span></div></div>
+      <div><div class="k">剩余时间</div><div class="v">12 <span>秒</span></div></div>
+    </div>
+    <table>
+      <thead class="dl-th"><tr><th style="width:34%">文件名</th><th style="width:22%">进度</th><th style="width:14%">速度</th><th style="width:16%">状态</th><th style="width:14%">操作</th></tr></thead>
+      <tbody>
+        <tr><td><div class="name">ChromeStandaloneSetup64.exe</div><div class="mono">Google Chrome · 112.4 MB</div></td><td><span class="bar"><i style="width:63%"></i></span>63%</td><td class="mono">640 KB/s</td><td class="state run">下载中 · 12s</td><td><span class="mono">暂停 · 取消</span></td></tr>
+        <tr><td><div class="name">7z2606-x64.exe</div><div class="mono">7-Zip · 1.7 MB</div></td><td><span class="bar"><i style="width:35%"></i></span>35%</td><td class="mono">220 KB/s</td><td class="state run">下载中 · 4s</td><td><span class="mono">暂停 · 取消</span></td></tr>
+        <tr><td><div class="name">Yuque-4.2.1.1333.exe</div><div class="mono">语雀 · 169 MB</div></td><td><span class="bar done"><i style="width:100%"></i></span>100%</td><td class="mono">—</td><td class="state ok">已完成</td><td><span class="mono">打开目录</span></td></tr>
+        <tr><td><div class="name">VisualStudioSetup.exe</div><div class="mono">Visual Studio 2026 · 4.4 MB</div></td><td><span class="bar"><i style="width:0%"></i></span>0%</td><td class="mono">—</td><td class="mono">排队中</td><td><span class="mono">取消</span></td></tr>
+      </tbody>
+    </table>
+    <div class="statusbar">
+      <span>就绪</span><span>已选 0</span>
+      <div class="right"><span>代理 已开启</span><span>并发 3</span><span>C:\Users\root\Downloads\SoftwareDownloader</span></div>
+    </div>
+  </div>
+</section>
+</body>
+</html>
